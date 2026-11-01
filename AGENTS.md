@@ -1,7 +1,8 @@
 # Beetlewood Farms North Atlas
 
-An interactive atlas over one person's iNaturalist records for a farm in Griffin, GA, live on GitHub Pages
-and refreshed weekly by `.github/workflows/refresh.yml`. This repo is public.
+An interactive atlas over one person's iNaturalist records for a farm in Griffin, GA, live at
+`beetlewood.gfmcloud.com` on Cloudflare Pages, with GitHub Pages as a fallback. The refresh job is
+`.github/workflows/refresh.yml`. This repo is public.
 
 - **Source of truth:** read `BUILD_SPEC.md` before writing code. It holds decisions, formulas, the data
   model and hosting.
