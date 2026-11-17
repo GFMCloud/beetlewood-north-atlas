@@ -295,7 +295,7 @@ const NOW = new Date(); const TODAY = doyOf(NOW.getMonth()+1, NOW.getDate());
 
 /* ---------- notebook ----------
    build_blacklight.py writes the store here: `book`, `kept` (true when the notebook
-   survives a reload), saveBook() and clearBook(). The store calls bookChanged() below when
+   survives a reload), logBook(id) and clearBook(). The store calls bookChanged() below when
    another tab changes the notebook. Which store ships is one constant in that script,
    because web storage is a rule exception. BUILD_SPEC section 17. */
 /*__NOTEBOOK_STORE__*/
@@ -784,8 +784,7 @@ function hit(px, py){
 }
 function log(b){
   if (moving) return;
-  const isNew = !book[b.t.id];
-  if (isNew) { book[b.t.id] = Date.now(); saveBook(); }
+  const isNew = logBook(b.t.id);
   b.logged = true; b.pulse = 1; b.dwell = Math.min(b.dwell, b.age + 8 + Math.random()*8);
   firstLogDone = true; hintShow();
   showCard(b.t, isNew); readout();

@@ -55,24 +55,32 @@ function readStore(){          // the stored notebook, or null when storage is u
   catch(e) { return {}; }
 }
 function writeStore(){ try { localStorage.setItem('%(key)s', JSON.stringify(book)); kept = true; } catch(e) { kept = false; } }
-// Entries are taxon id -> time logged. `_cleared` is the time of the last Clear notebook.
-// A save is a merge of this tab's copy and the stored one, and the merge keeps only what
-// was logged after the latest clear either side knows of. So two tabs add up instead of
-// overwriting each other, and a tab that never heard about a clear cannot bring the
-// erased entries back with its next save.
-function saveBook(){
+// Entries are taxon id -> a stamp, and `_cleared` is the stamp of the last Clear notebook.
+// Stamps start from the clock but do not rely on it moving forward: a new entry is always
+// stamped above everything this notebook holds, and a clear at or above every entry. So an
+// entry logged after a clear is kept and one logged before it is not, whatever the device
+// clock did in between.
+function top(o){ let t = 0; for (const k of Object.keys(o)) t = Math.max(t, +o[k] || 0); return t; }
+// This tab's copy and the stored one together, minus anything at or before the latest
+// clear either knows of. Two tabs add up instead of overwriting each other, and a tab that
+// never heard about a clear cannot bring the erased entries back.
+function merged(){
   const other = readStore() || {}, cut = Math.max(+other._cleared || 0, +book._cleared || 0), next = {};
   for (const src of [other, book]) for (const k of Object.keys(src)) if (k !== '_cleared' && k !== '__proto__' && +src[k] > cut) next[k] = src[k];
   if (cut) next._cleared = cut;
-  book = next; writeStore();
+  return next;
 }
-function clearBook(){ book = {_cleared: Date.now()}; writeStore(); }
+function logBook(id){          // true when the entry is new
+  book = merged(); if (book[id]) return false;
+  book[id] = Math.max(Date.now(), top(book) + 1); writeStore(); return true;
+}
+function clearBook(){ book = {_cleared: Math.max(Date.now(), top(merged()))}; writeStore(); }
 book = readStore() || {};
 window.addEventListener('storage', e => { if (e.key === '%(key)s' || e.key === null) { book = readStore() || {}; bookChanged(); } });""" % {"key": STORE_KEY}
 
 STORE_MEMORY = """let book = {};
 const kept = false;
-function saveBook(){}
+function logBook(id){ if (book[id]) return false; book[id] = Object.keys(book).length + 1; return true; }
 function clearBook(){ book = {}; }"""
 
 # (file, family, style, weight). The latin subset of each face the CSS asks for, from

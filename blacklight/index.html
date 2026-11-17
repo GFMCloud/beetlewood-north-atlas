@@ -301,7 +301,7 @@ const NOW = new Date(); const TODAY = doyOf(NOW.getMonth()+1, NOW.getDate());
 
 /* ---------- notebook ----------
    build_blacklight.py writes the store here: `book`, `kept` (true when the notebook
-   survives a reload), saveBook() and clearBook(). The store calls bookChanged() below when
+   survives a reload), logBook(id) and clearBook(). The store calls bookChanged() below when
    another tab changes the notebook. Which store ships is one constant in that script,
    because web storage is a rule exception. BUILD_SPEC section 17. */
 let book = {}, kept = false;
@@ -314,18 +314,26 @@ function readStore(){          // the stored notebook, or null when storage is u
   catch(e) { return {}; }
 }
 function writeStore(){ try { localStorage.setItem('blacklight.book', JSON.stringify(book)); kept = true; } catch(e) { kept = false; } }
-// Entries are taxon id -> time logged. `_cleared` is the time of the last Clear notebook.
-// A save is a merge of this tab's copy and the stored one, and the merge keeps only what
-// was logged after the latest clear either side knows of. So two tabs add up instead of
-// overwriting each other, and a tab that never heard about a clear cannot bring the
-// erased entries back with its next save.
-function saveBook(){
+// Entries are taxon id -> a stamp, and `_cleared` is the stamp of the last Clear notebook.
+// Stamps start from the clock but do not rely on it moving forward: a new entry is always
+// stamped above everything this notebook holds, and a clear at or above every entry. So an
+// entry logged after a clear is kept and one logged before it is not, whatever the device
+// clock did in between.
+function top(o){ let t = 0; for (const k of Object.keys(o)) t = Math.max(t, +o[k] || 0); return t; }
+// This tab's copy and the stored one together, minus anything at or before the latest
+// clear either knows of. Two tabs add up instead of overwriting each other, and a tab that
+// never heard about a clear cannot bring the erased entries back.
+function merged(){
   const other = readStore() || {}, cut = Math.max(+other._cleared || 0, +book._cleared || 0), next = {};
   for (const src of [other, book]) for (const k of Object.keys(src)) if (k !== '_cleared' && k !== '__proto__' && +src[k] > cut) next[k] = src[k];
   if (cut) next._cleared = cut;
-  book = next; writeStore();
+  return next;
 }
-function clearBook(){ book = {_cleared: Date.now()}; writeStore(); }
+function logBook(id){          // true when the entry is new
+  book = merged(); if (book[id]) return false;
+  book[id] = Math.max(Date.now(), top(book) + 1); writeStore(); return true;
+}
+function clearBook(){ book = {_cleared: Math.max(Date.now(), top(merged()))}; writeStore(); }
 book = readStore() || {};
 window.addEventListener('storage', e => { if (e.key === 'blacklight.book' || e.key === null) { book = readStore() || {}; bookChanged(); } });
 let firstLogDone = loggedIds().length > 0;
@@ -813,8 +821,7 @@ function hit(px, py){
 }
 function log(b){
   if (moving) return;
-  const isNew = !book[b.t.id];
-  if (isNew) { book[b.t.id] = Date.now(); saveBook(); }
+  const isNew = logBook(b.t.id);
   b.logged = true; b.pulse = 1; b.dwell = Math.min(b.dwell, b.age + 8 + Math.random()*8);
   firstLogDone = true; hintShow();
   showCard(b.t, isNew); readout();
