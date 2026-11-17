@@ -893,17 +893,20 @@ single key `blacklight.book` to keep the visitor's notebook across visits.
 - **Why it is worth an exception here and was not for dark mode.** Losing a theme toggle
   costs one click. The notebook is the game's progress - about 1,250 taxa to find over many
   visits - and without storage every reload starts from zero.
-- **What is stored:** taxon ids the visitor tapped and when. Nothing about Roy's records
-  beyond what the page already ships, nothing that identifies the visitor, and it never
-  leaves the browser. The notebook panel says this in plain words and has a Clear button.
+- **What is stored:** taxon ids the visitor tapped and when, and the time of the last
+  Clear notebook. Nothing about Roy's records beyond what the page already ships, nothing
+  that identifies the visitor, and it never leaves the browser. The notebook panel says
+  this in plain words and has a Clear button.
 - **It degrades, it does not break.** Reads and writes are in try/catch. With storage
   blocked the game runs with a notebook that lasts until the page closes, and the panel
   says that instead. Verified in a browser with `localStorage` made to throw. If storage
   works but holds something unreadable, the page starts a fresh notebook and says it is
   saved, because the next tap does save it.
-- **Two tabs share one notebook.** Each save folds in what is already stored instead of
-  writing its own copy over it, and a `storage` event keeps an open tab in step with the
-  other. Clear notebook is the one write that replaces.
+- **Two tabs share one notebook.** Each save merges this tab's copy with the stored one
+  instead of writing over it, and a `storage` event keeps an open tab in step with the
+  other. Clear notebook writes its time as `_cleared`, and a merge keeps only entries
+  logged after the latest clear either copy knows of - so a tab that never heard about a
+  clear cannot bring the erased entries back with its next save.
 - **Ids that leave the payload stay stored but are not counted.** When Roy refines a
   genus-level record its taxon id changes at the next refresh. The button and the panel
   both count only ids the page still has.
@@ -967,16 +970,25 @@ lighter, no licence files, and a plainer page.
   re-checked: the notebook count against stale ids, a tap during a slider move, the label
   link, the storage message, two tabs overwriting each other, the label card covering
   controls at 375x812, 320x568 and 812x375, keyboard focus in the notebook, and the
-  assertions above.
+  assertions above. A second pass found four smaller ones, also fixed: a font count that
+  read the data, the label's link and close button scrolling out of reach on small
+  screens, Clear undone by a stale tab, and a wrong figure in a comment.
 
 **Not verified:** sound (the toggle runs without error, but a headless browser has no
 audio device, so nobody has heard it from this build), a real phone as opposed to a
 phone-sized viewport - including the safe-area padding, which only a notched phone shows -
 Safari and Firefox, a screen reader, and step 6 on a GitHub runner.
 
-**Known and left alone:** at 400% zoom on a very small window (320x256) the canvas is
-taller than its box and most insects cannot be tapped. On a phone held sideways the sheet
-is small and a long label scrolls inside its card.
+**The label card on small screens.** The card never covers a control. Its close button
+and its link sit in a frame that does not scroll, and when the full label would not fit or
+would hide more than 60% of the sheet it drops the month strip and the count. Measured on
+2026-11-16 with a label open: 41% of the sheet still visible at 375x812, 36% at 390x664,
+46% at 667x375, 63% at 812x375.
+
+**Known and left alone:** at 320x568 the two bars take 309 of the 568 px, and a label
+with a two-line name covers nearly all of what is left of the sheet; it closes with the
+button or a tap beside it. At 400% zoom on a very small window (320x256) the canvas is
+taller than its box and most insects cannot be tapped.
 
 **For whoever checks a deploy:** the live site answers an unknown path with HTTP 200 and
 the atlas, so a 200 from `/blacklight/` proves nothing. Check the page title, which is
