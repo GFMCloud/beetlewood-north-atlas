@@ -78,16 +78,20 @@ button{font:inherit;color:inherit;cursor:pointer}
   font-family:var(--f-display);font-style:italic;font-size:1.1rem;pointer-events:none}
 
 /* Specimen label: white card stock, black print, the way a pinned insect is labelled. */
-/* The card is a frame that never scrolls: the close button on top and the link in its foot
-   are always in reach. Only the body between them scrolls, as a last resort; fitCard()
-   first drops the month strip and count (.brief). */
+/* The card is a frame that never scrolls: the close button and the name in its head and
+   the link in its foot are always on screen. Only the body between them scrolls. On a
+   small screen fitCard() folds the month strip and count away (.brief) and shows a More
+   button in the foot that brings them back (.open). */
 .card{position:absolute;z-index:5;width:min(362px,calc(100% - 32px));background:var(--sheet);color:var(--ink);border-radius:6px;
   display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(143,107,255,.35);
   right:max(16px,env(safe-area-inset-right,0px));top:calc(var(--top-h) + (100% - var(--top-h) - var(--bottom-h))/2);transform:translateY(-50%);
   box-sizing:border-box;max-height:calc(100% - var(--top-h) - var(--bottom-h) - 16px);overflow:hidden}
-.card-in{padding:16px 16px 4px;overflow:auto;overscroll-behavior:contain;min-height:0}
-.card-foot{flex:none;padding:6px 16px 14px}
-.card.brief .more{display:none}
+.card-head{flex:none;padding:16px 16px 0}
+.card-in{padding:0 16px 4px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.card-foot{flex:none;padding:6px 16px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.more-btn{flex:none;background:transparent;border:1px solid var(--ink-soft);border-radius:999px;padding:2px 11px;font-size:.78rem;color:var(--ink)}
+.more-btn:hover{background:rgba(27,24,56,.1)}
+.card.brief:not(.open) .more{display:none}
 .card.brief .label{margin-bottom:8px}
 .card .flags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;padding-right:30px}
 .flag{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--ink-soft);color:var(--ink-soft)}
@@ -139,11 +143,12 @@ button{font:inherit;color:inherit;cursor:pointer}
      label open. Tighter than the desktop card so more of the sheet stays in view. */
   .card{left:16px;right:16px;width:auto;top:auto;bottom:calc(var(--bottom-h) + 6px);transform:none;
     margin-left:max(0px,calc(env(safe-area-inset-left,0px) - 16px));margin-right:max(0px,calc(env(safe-area-inset-right,0px) - 16px))}
-  .card-in{padding:12px 14px 2px}
+  .card-head{padding:12px 14px 0}
+  .card-in{padding:0 14px 2px}
   .card-foot{padding:6px 14px 12px}
   .card h2{font-size:1.3rem}
   /* brief on a phone: as short as the label can be made, to keep the sheet in view */
-  .card.brief .card-in{padding-top:10px}
+  .card.brief .card-head{padding-top:10px}
   .card.brief .card-foot{padding:4px 14px 10px}
   .card.brief h2{font-size:1.2rem}
   .card.brief .flag{font-size:.64rem;padding:1px 7px}
@@ -165,12 +170,20 @@ button{font:inherit;color:inherit;cursor:pointer}
   .btn{padding:6px 11px;font-size:.8rem}
   .card{left:auto;right:max(16px,env(safe-area-inset-right,0px));width:min(362px,calc(100% - 32px));margin:0;bottom:auto;
     top:calc(var(--top-h) + (100% - var(--top-h) - var(--bottom-h))/2);transform:translateY(-50%)}
-  .card-in{padding:10px 14px 2px}
+  .card-head{padding:10px 14px 0}
+  .card-in{padding:0 14px 2px}
   .card-foot{padding:4px 14px 10px}
   .when .you{display:none}
   .card h2{font-size:1.25rem}
   .card .flags{margin-bottom:5px}
   .label{margin:6px 0;padding:5px 8px}
+}
+/* The smallest phones on their side (568x320): the one-row bottom bar only fits without the
+   stat line, and a second row would leave the label no room at all. */
+@media (min-width:560px) and (max-width:660px) and (max-height:520px){
+  .when{flex-basis:118px}
+  .when .stat{display:none}
+  .year{flex-basis:140px}
 }
 </style>
 
@@ -193,19 +206,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 
   <aside class="card" id="card" hidden aria-live="polite">
     <button class="x" id="closeCard" aria-label="Close label">&times;</button>
-    <div class="card-in" id="cardIn">
+    <div class="card-head">
     <div class="flags" id="cFlags"></div>
     <h2 id="cName"></h2>
+    </div>
+    <div class="card-in" id="cardIn" role="group" aria-label="Label details">
     <p class="sci" id="cSci"></p>
     <p class="place" id="cPlace"></p>
     <div class="label" id="cLabel"></div>
-    <div class="more">
+    <div class="more" id="cMore">
     <div class="strip" id="cStrip"></div>
     <div class="strip-cap"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div>
     <p class="count" id="cCount"></p>
     </div>
     </div>
-    <div class="card-foot"><a id="cLink" href="#" target="_blank" rel="noopener">See Roy's photo on iNaturalist</a></div>
+    <div class="card-foot"><a id="cLink" href="#" target="_blank" rel="noopener">See Roy's photo on iNaturalist</a><button class="more-btn" id="cMoreBtn" aria-controls="cMore" aria-expanded="false" hidden>More</button></div>
   </aside>
 
   <footer class="bar bottom" id="bottom">
@@ -805,20 +820,32 @@ function showCard(t, isNew){
   const ys = recs.map(r => r.y), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   $('cCount').textContent = recs.length === 1 ? 'Logged once on the farm, in ' + y0 + '.' : 'Logged ' + recs.length + ' times on the farm, ' + (y0 === y1 ? 'all in ' + y0 : y0 + ' to ' + y1) + '.';
   $('cLink').href = 'https://www.inaturalist.org/observations/' + near.obs;   // the record the label prints
-  $('card').hidden = false; fitCard();
+  $('card').hidden = false; fitCard(true);
 }
 function hideCard(){ $('card').hidden = true; }
-/* Show the whole label when it fits and leaves the sheet in view. Otherwise drop the month
-   strip and the count, which keeps the name, the printed label and the link on screen
-   without scrolling on every phone size tried. */
-function fitCard(){
+/* Show the whole label when it fits and leaves the sheet in view. Otherwise fold the month
+   strip and the count away and offer More, which unfolds them inside the card: the body
+   then scrolls, with the close button, the name and the link still pinned. Every new label
+   starts folded (reset); a resize keeps what the visitor chose. */
+function fitCard(reset){
   const c = $('card'); if (c.hidden) return;
-  c.classList.remove('brief');
+  const open = !reset && c.classList.contains('open');
+  c.classList.remove('brief', 'open');
   const box = c.getBoundingClientRect(), app = $('app').getBoundingClientRect(), inner = $('cardIn');
   const ix = Math.max(0, Math.min(box.right - app.left, sheet.x + sheet.w) - Math.max(box.left - app.left, sheet.x));
   const iy = Math.max(0, Math.min(box.bottom - app.top, sheet.y + sheet.h) - Math.max(box.top - app.top, sheet.y));
-  if (inner.scrollHeight > inner.clientHeight + 1 || ix * iy > .6 * sheet.w * sheet.h) c.classList.add('brief');
+  const brief = inner.scrollHeight > inner.clientHeight + 1 || ix * iy > .6 * sheet.w * sheet.h;
+  c.classList.toggle('brief', brief); c.classList.toggle('open', brief && open);
+  $('cMoreBtn').hidden = !brief; moreState();
 }
+function moreState(){
+  const open = $('card').classList.contains('open'), inner = $('cardIn'), btn = $('cMoreBtn');
+  btn.textContent = open ? 'Less' : 'More'; btn.setAttribute('aria-expanded', String(open));
+  btn.setAttribute('aria-label', open ? 'Hide months seen and record count' : 'Show months seen and record count');
+  inner.scrollTop = open ? inner.scrollHeight : 0;
+  inner.tabIndex = inner.scrollHeight > inner.clientHeight + 1 ? 0 : -1;   // arrow keys can scroll it
+}
+$('cMoreBtn').addEventListener('click', () => { $('card').classList.toggle('open'); moreState(); });
 // The hint is for a first-time visitor looking at insects. Not after a first log, not on an
 // empty night beside "A cold sheet", and not on a sheet too short to spare the room.
 function hintShow(){ $('hint').style.opacity = (firstLogDone || !pool.length || sheet.h < 190) ? 0 : 1; }
