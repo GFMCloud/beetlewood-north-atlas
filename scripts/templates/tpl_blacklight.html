@@ -32,13 +32,15 @@ body{background:var(--night);color:var(--text);font-family:var(--f-ui);font-size
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--uv-soft);outline-offset:2px}
 
-#app{position:relative;height:100%;overflow:hidden}
+/* --top-h and --bottom-h are the two bars' measured heights, set by layout(). The label
+   card is placed between them so it never sits on a control. */
+#app{position:relative;height:100%;overflow:hidden;--top-h:64px;--bottom-h:120px}
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
 
 .bar{position:absolute;left:0;right:0;display:flex;gap:12px;pointer-events:none;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .bar > *{pointer-events:auto}
-.top{top:0;padding-block:12px;justify-content:space-between;align-items:flex-start}
+.top{top:0;padding-block:calc(12px + env(safe-area-inset-top,0px)) 12px;justify-content:space-between;align-items:flex-start}
 .brand h1{margin:0;font-family:var(--f-display);font-style:italic;font-weight:500;font-size:1.7rem;line-height:1.05;letter-spacing:.005em;color:var(--sheet)}
 .brand p{margin:3px 0 0;font-family:var(--f-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .brand a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
@@ -49,7 +51,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn b{font-family:var(--f-mono);font-weight:500;color:var(--uv-soft);font-variant-numeric:tabular-nums}
 .btn[aria-pressed="true"]{background:var(--uv);border-color:var(--uv);color:#fff}
 
-.bottom{bottom:0;padding-block:26px 14px;align-items:flex-end;flex-wrap:wrap;
+.bottom{bottom:0;padding-block:26px calc(14px + env(safe-area-inset-bottom,0px));align-items:flex-end;flex-wrap:wrap;
   background:linear-gradient(to bottom,rgba(8,7,20,0),rgba(8,7,20,.9) 34%,var(--night))}
 .when{flex:0 0 250px;min-width:0}
 .when .date{font-family:var(--f-display);font-weight:500;font-size:1.9rem;line-height:1.05;color:var(--sheet)}
@@ -74,9 +76,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   font-family:var(--f-display);font-style:italic;font-size:1.1rem;pointer-events:none}
 
 /* Specimen label: white card stock, black print, the way a pinned insect is labelled. */
-.card{position:absolute;z-index:5;width:min(330px,calc(100% - 32px));background:var(--sheet);color:var(--ink);border-radius:6px;
+.card{position:absolute;z-index:5;width:min(362px,calc(100% - 32px));background:var(--sheet);color:var(--ink);border-radius:6px;
   padding:16px 16px 14px;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(143,107,255,.35);
-  right:max(16px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%)}
+  right:max(16px,env(safe-area-inset-right,0px));top:calc(var(--top-h) + (100% - var(--top-h) - var(--bottom-h))/2);transform:translateY(-50%);
+  box-sizing:border-box;max-height:calc(100% - var(--top-h) - var(--bottom-h) - 16px);overflow:auto;overscroll-behavior:contain}
 .card .flags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;padding-right:30px}
 .flag{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--ink-soft);color:var(--ink-soft)}
 .flag.new{background:var(--uv);border-color:var(--uv);color:#fff}
@@ -95,7 +98,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .x:hover{background:rgba(27,24,56,.1)}
 
 .book{position:absolute;inset:0;z-index:8;background:var(--panel);overflow:auto;-webkit-overflow-scrolling:touch;
-  padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  padding-block:calc(20px + env(safe-area-inset-top,0px)) calc(32px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .book .x{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));color:var(--text);background:rgba(20,17,50,.9);border:1px solid var(--line)}
 .book-in{max-width:880px;margin:0 auto;display:grid;gap:22px}
 .book h2{margin:0;font-family:var(--f-display);font-style:italic;font-weight:500;font-size:2rem;color:var(--sheet)}
@@ -117,14 +120,33 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 @media (max-width:720px){
   .brand h1{font-size:1.35rem}
-  .bottom{gap:8px 12px;padding-block:22px 10px}
+  .bottom{gap:8px 12px;padding-block:22px calc(10px + env(safe-area-inset-bottom,0px))}
   .when{flex:1 1 150px}
   .when .date{font-size:1.45rem}
   .when .stat{font-size:.78rem}
   .year{flex:1 1 100%;order:3}
   .btn{padding:6px 11px;font-size:.8rem}
-  .card{left:16px;right:16px;width:auto;top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:none;
+  /* Above the bottom bar, not over it: the slider and jump buttons stay usable with a
+     label open. Tighter than the desktop card so more of the sheet stays in view. */
+  .card{left:16px;right:16px;width:auto;top:auto;bottom:calc(var(--bottom-h) + 6px);transform:none;padding:12px 14px 12px;
     margin-left:max(0px,calc(env(safe-area-inset-left,0px) - 16px));margin-right:max(0px,calc(env(safe-area-inset-right,0px) - 16px))}
+  .card h2{font-size:1.3rem}
+  .card .flags{margin-bottom:6px}
+  .label{margin:8px 0 8px}
+  .card .count{margin:6px 0 8px}
+}
+/* A phone on its side: wide but very short. Keep the bottom bar to one row so the sheet
+   gets the height, and tighten the card, which scrolls when it cannot fit. */
+@media (min-width:721px) and (max-height:520px){
+  .bottom{padding-block:14px calc(10px + env(safe-area-inset-bottom,0px))}
+  .when{flex-basis:190px}
+  .when .date{font-size:1.4rem}
+  .when .stat{font-size:.74rem;min-height:0}
+  .year{flex-basis:220px}
+  .btn{padding:6px 11px;font-size:.8rem}
+  .card{padding:12px 14px}
+  .card h2{font-size:1.3rem}
+  .label{margin:8px 0}
 }
 </style>
 
@@ -542,6 +564,7 @@ function layout(){
   DPR = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   const top = $('top').offsetHeight, bot = $('bottom').offsetHeight;
+  $('app').style.setProperty('--top-h', top + 'px'); $('app').style.setProperty('--bottom-h', bot + 'px');
   const availH = H - top - bot - 26, narrow = W < 720;
   sheet.w = Math.min(W - 2*Math.max(30, W*.07), 840, narrow ? 9999 : availH * 1.5);
   sheet.h = clamp(Math.min(availH, sheet.w * (narrow ? 1.35 : .74)), 120, 9999);
@@ -858,7 +881,11 @@ $('sound').addEventListener('click', () => {
   layout();
   setNight(BUSIEST, true);
   if (firstLogDone) $('hint').style.opacity = 0;
-  let rs = 0; window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { layout(); }, 120); });
+  let rs = 0; const relayout = () => { clearTimeout(rs); rs = setTimeout(layout, 120); };
+  window.addEventListener('resize', relayout);
+  // The bars change height without a window resize: a font arrives, the notebook count
+  // gains a digit and the buttons wrap. layout() does not change them, so this cannot loop.
+  if (window.ResizeObserver) { const ro = new ResizeObserver(relayout); ro.observe($('top')); ro.observe($('bottom')); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   requestAnimationFrame(frame);
 })();
