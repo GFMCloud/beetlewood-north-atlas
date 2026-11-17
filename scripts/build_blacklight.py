@@ -132,8 +132,9 @@ def compose(farm, taxonomy, tree):
         if t is None:
             sys.exit(f"ERROR: taxon {tid} is in farm_data.json but not in taxonomy.json. "
                      f"Run scripts/fetch_taxonomy.py (step 1) first.")
-        # (date, id), not date alone: 35 taxa were logged twice on one day, and a tie left
-        # in input order would make the file depend on the order the API returned.
+        # (date, id), not date alone: 103 taxa have two or more records on one day (at the
+        # 2026-11-15 snapshot), and a tie left in input order would make the file depend on
+        # the order the API returned.
         obs.sort(key=lambda o: (o["d"], obs_id(o)))
         chain = t.get("chain") or {}
         rows.append({
