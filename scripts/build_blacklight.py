@@ -14,8 +14,8 @@ Placeholders the template carries, each exactly once:
     /*__NOTEBOOK_STORE__*/  the notebook store, see PERSIST_NOTEBOOK
 
 THE PAYLOAD IS COMPOSED, NOT DUMPED, the same way step 5 does it. Per taxon it carries a
-name, a common name, order and family as indexes, the dates it was logged and the id of
-its latest observation. Nothing else leaves farm_data.json, and NO COORDINATES ARE READ
+name, a common name, order and family as indexes, and for each time it was logged the
+date and the observation id. Nothing else leaves farm_data.json, and NO COORDINATES ARE READ
 OR WRITTEN: farm_data.json has none per observation and this script never touches
 meta.lat or meta.lng. The whitelist assertion in compose() keeps it that way.
 
@@ -74,6 +74,10 @@ LINKS_ALLOWED = {"https://www.inaturalist.org/observations/"}
 TAXON_KEYS = {"i", "s", "c", "o", "f", "r", "d", "u"}
 
 
+def obs_id(o):
+    return int(o["url"].rsplit("/", 1)[1])
+
+
 def compose(farm, taxonomy):
     """farm_data + taxonomy -> the payload, and the counts the build prints."""
     by_taxon = collections.defaultdict(list)
@@ -93,7 +97,9 @@ def compose(farm, taxonomy):
         if t is None:
             sys.exit(f"ERROR: taxon {tid} is in farm_data.json but not in taxonomy.json. "
                      f"Run scripts/fetch_taxonomy.py (step 1) first.")
-        obs.sort(key=lambda o: o["d"])
+        # (date, id), not date alone: 35 taxa were logged twice on one day, and a tie left
+        # in input order would make the file depend on the order the API returned.
+        obs.sort(key=lambda o: (o["d"], obs_id(o)))
         chain = t.get("chain") or {}
         rows.append({
             "s": t["name"],
@@ -103,7 +109,9 @@ def compose(farm, taxonomy):
             # the card says "identified to genus" for anything that is not a species
             "r": "" if t.get("rank") == "species" else (t.get("rank") or ""),
             "d": [int(o["d"].replace("-", "")) for o in obs],
-            "u": int(obs[-1]["url"].rsplit("/", 1)[1]),
+            # one observation id per date above, so a label can link to the very record
+            # it prints rather than to the latest one
+            "u": [obs_id(o) for o in obs],
             "i": tid,
         })
     # Sorted, so the file depends on the records and not on the order the API returned
@@ -133,7 +141,10 @@ def compose(farm, taxonomy):
     for t in taxa:
         assert set(t) == TAXON_KEYS, f"taxon {t.get('i')} carries an unexpected field"
         assert t["d"] and all(19000101 <= d <= 21001231 for d in t["d"]), f"bad date on {t['s']}"
-        assert t["u"] > 0, f"bad observation id on {t['s']}"
+        assert len(t["u"]) == len(t["d"]) and all(u > 0 for u in t["u"]), \
+            f"observation ids do not pair with dates on {t['s']}"
+    ids = [u for t in taxa for u in t["u"]]
+    assert len(ids) == len(set(ids)), "an observation appears twice in farm_data.json"
     return payload, {"taxa": len(taxa), "records": records, "undated": undated,
                      "orders": len(orders), "families": len(families)}
 

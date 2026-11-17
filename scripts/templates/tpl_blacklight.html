@@ -217,8 +217,8 @@ const gap = (a,b) => { const g = Math.abs(a-b); return Math.min(g, 365-g); };
 
 /* ---------- data prep ---------- */
 const TAXA = D.taxa.map((t,idx) => {
-  const recs = t.d.map(n => { const y = Math.floor(n/10000), m = Math.floor(n/100)%100, d = n%100; return {y,m,d,doy:doyOf(m,d)}; });
-  return {idx, id:t.i, sci:t.s, com:t.c, order:D.orders[t.o], family:D.families[t.f], rank:t.r, recs, obs:t.u};
+  const recs = t.d.map((n, k) => { const y = Math.floor(n/10000), m = Math.floor(n/100)%100, d = n%100; return {y,m,d,doy:doyOf(m,d),obs:t.u[k]}; });
+  return {idx, id:t.i, sci:t.s, com:t.c, order:D.orders[t.o], family:D.families[t.f], rank:t.r, recs};
 });
 const BY_ID = new Map(TAXA.map(t => [t.id, t]));
 const DAILY = new Array(366).fill(0);
@@ -753,7 +753,7 @@ function showCard(t, isNew){
   $('cStrip').innerHTML = ROMAN.map((_, i) => '<i' + (months.has(i+1) ? ' class="on"' : '') + '></i>').join('');
   const ys = recs.map(r => r.y), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   $('cCount').textContent = recs.length === 1 ? 'Logged once on the farm, in ' + y0 + '.' : 'Logged ' + recs.length + ' times on the farm, ' + (y0 === y1 ? 'all in ' + y0 : y0 + ' to ' + y1) + '.';
-  $('cLink').href = 'https://www.inaturalist.org/observations/' + t.obs;
+  $('cLink').href = 'https://www.inaturalist.org/observations/' + near.obs;   // the record the label prints
   $('card').hidden = false;
 }
 function hideCard(){ $('card').hidden = true; }
