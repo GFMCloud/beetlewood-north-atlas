@@ -64,7 +64,7 @@ jobs:
           # constant fails here rather than describing the wrong county on the live site.
           python3 scripts/fetch_county.py --check
 
-      # Steps 0-5. Order matters: everything downstream reads farm_data.json and none of the
+      # Steps 0-6. Order matters: everything downstream reads farm_data.json and none of the
       # other scripts produce it. The taxonomy and taxa caches are committed to the repo, so a
       # weekly run is a warm cache - roughly 25 requests against iNat's ~10k/day allowance.
       - name: Step 0 - observations
@@ -96,6 +96,12 @@ jobs:
       - name: Step 5 - build pages (offline-safety assertions)
         run: python3 scripts/build_pages.py
 
+      # The game page beside the atlas. Offline, reads farm_data.json and taxonomy.json
+      # only, and carries its own assertions: records reconcile, no coordinates, no
+      # external requests, web storage limited to the one key BUILD_SPEC section 17 allows.
+      - name: Step 6 - build Blacklight Night (offline-safety assertions)
+        run: python3 scripts/build_blacklight.py
+
       # Playwright is a dev/CI tool, deliberately NOT a pipeline dependency. It runs here
       # because a page that parses fine and throws on load is exactly what the assertions
       # above cannot catch.
@@ -104,8 +110,11 @@ jobs:
           pip install --quiet playwright
           python3 -m playwright install --with-deps chromium
 
-      - name: Verify the rebuilt atlas renders
-        run: python3 scripts/screenshot.py --tabs index.html explore/*.html
+      # blacklight/index.html is one canvas, so "it drew some marks" proves nothing there.
+      # screenshot.py also calls the page's own __selfcheck, which fails the run when no
+      # insect is on the sheet.
+      - name: Verify the rebuilt pages render
+        run: python3 scripts/screenshot.py --tabs index.html explore/*.html blacklight/index.html
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -146,7 +155,7 @@ jobs:
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A data explore index.html
+          git add -A data explore blacklight index.html
           if git diff --cached --quiet; then
             echo "Nothing changed - no new observations since the last run. Not committing."
             exit 0

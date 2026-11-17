@@ -73,11 +73,13 @@ def main():
             page.goto(path.as_uri(), wait_until="load")
             page.wait_for_timeout(args.settle)
 
-            shots = [(path.stem, None)]
+            # blacklight/index.html would otherwise shoot to index.png, the atlas's name.
+            stem = path.parent.name if path.stem == "index" and path.parent != ROOT else path.stem
+            shots = [(stem, None)]
             if args.tabs:
                 labels = page.eval_on_selector_all(
                     "[data-tab]", "els => els.map(e => e.getAttribute('data-tab'))")
-                shots = [(f"{path.stem}-{label}", label) for label in labels] or shots
+                shots = [(f"{stem}-{label}", label) for label in labels] or shots
 
             for name, tab in shots:
                 if tab:
@@ -100,6 +102,14 @@ def main():
                 "() => document.querySelectorAll('svg path, canvas, li, tr, .card').length")
             if painted == 0:
                 errors.append("rendered no marks at all - blank page")
+
+            # A page drawn on one canvas always has a mark, working or not. Such a page
+            # can define window.__selfcheck and return a string describing what is wrong;
+            # blacklight/index.html does (no taxa, empty pool, nothing on the sheet).
+            problem = page.evaluate(
+                "() => typeof window.__selfcheck === 'function' ? window.__selfcheck() : null")
+            if problem:
+                errors.append(f"selfcheck: {problem}")
 
             status = "FAIL" if errors else "ok  "
             print(f"{status} {page_path}  marks={painted}  errors={len(errors)}"
