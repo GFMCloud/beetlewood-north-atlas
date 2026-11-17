@@ -31,6 +31,8 @@ html,body{height:100%}
 body{background:var(--night);color:var(--text);font-family:var(--f-ui);font-size:14px;line-height:1.45;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--uv-soft);outline-offset:2px}
+/* The canvas fills the viewport, so a ring outside its edge is clipped away. Draw it inside. */
+#scene:focus-visible{outline-offset:-5px}
 
 /* --top-h and --bottom-h are the two bars' measured heights, set by layout(). The label
    card is placed between them so it never sits on a control. */
@@ -198,11 +200,11 @@ button{font:inherit;color:inherit;cursor:pointer}
     </div>
   </footer>
 
-  <section class="book" id="book" hidden>
+  <section class="book" id="book" role="dialog" aria-modal="true" aria-labelledby="bookTitle" hidden>
     <button class="x" id="closeBook" aria-label="Close notebook">&times;</button>
     <div class="book-in">
       <div>
-        <h2>Notebook</h2>
+        <h2 id="bookTitle">Notebook</h2>
         <p class="big" id="bookTotal"></p>
       </div>
       <div><h3>By order</h3><div class="orders" id="bookOrders"></div></div>
@@ -754,7 +756,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); cv.style.cursor = hit(e.clientX - r.left, e.clientY - r.top) ? 'pointer' : 'default'; });
 cv.addEventListener('keydown', e => {
-  if (e.key !== 'l' && e.key !== 'L' && e.key !== 'Enter' && e.key !== ' ') return;
+  if (!$('book').hidden || (e.key !== 'l' && e.key !== 'L' && e.key !== 'Enter' && e.key !== ' ')) return;
   e.preventDefault();
   const b = bugs.find(b => b.state === 'land' && !b.logged) || bugs.find(b => b.state === 'land');
   if (b) log(b);
@@ -839,13 +841,17 @@ function renderBook(){
   $('about').textContent = 'Every visitor is a taxon Roy Morris logged on ' + D.meta.farm + ' within a week of the chosen date, in any year from ' + D.meta.years[0] + ' to ' + D.meta.years[1] + ' (iNaturalist, snapshot ' + D.meta.generated + '). Common ones turn up more often. The drawings are generated from each family and name, so they are not likenesses; follow the link on a label for the real photo. The records do not say which insects came to a light, and the sound is synthesised.'
     + (kept ? ' Your notebook is saved in this browser only and is never sent anywhere. Clear notebook erases it.' : ' Your notebook lasts until this page is closed or reloaded.');
 }
-function openBook(){ renderBook(); resetClear(); $('book').hidden = false; $('closeBook').focus(); }
+/* The notebook is a modal panel over the whole scene. Everything behind it goes inert, so
+   Tab cannot reach a hidden control and a key press cannot log an insect nobody can see. */
+function behind(on){ ['scene','top','bottom','card','hint','quiet'].forEach(id => { $(id).inert = on; }); }
+function openBook(){ renderBook(); resetClear(); behind(true); $('book').hidden = false; $('closeBook').focus(); }
 function bookChanged(){ bugs.forEach(b => { if (!book[b.t.id]) b.logged = false; }); readout(); if (!$('book').hidden) renderBook(); }
 function resetClear(){ $('clear').hidden = false; $('clearYes').hidden = true; $('clearNo').hidden = true; }
 $('openBook').addEventListener('click', openBook);
-$('closeBook').addEventListener('click', () => { $('book').hidden = true; $('openBook').focus(); });
-$('clear').addEventListener('click', () => { $('clear').hidden = true; $('clearYes').hidden = false; $('clearNo').hidden = false; });
-$('clearNo').addEventListener('click', resetClear);
+$('closeBook').addEventListener('click', () => { $('book').hidden = true; behind(false); $('openBook').focus(); });
+// Each of these hides the button that was just pressed, so move focus to one that is left.
+$('clear').addEventListener('click', () => { $('clear').hidden = true; $('clearYes').hidden = false; $('clearNo').hidden = false; $('clearNo').focus(); });
+$('clearNo').addEventListener('click', () => { resetClear(); $('clear').focus(); });
 $('clearYes').addEventListener('click', () => { book = {}; saveBook(true); bugs.forEach(b => b.logged = false); readout(); openBook(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('book').hidden) $('closeBook').click(); else hideCard(); } });
 
