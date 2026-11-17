@@ -611,6 +611,7 @@ let night = BUSIEST, pool = [], poolW = 0, activity = 0, target = 0, spawnT = 0,
 const bugs = [], flies = [];
 
 function setNight(n, prefill){
+  clearTimeout(pending); moving = 0;
   night = n;
   pool = []; poolW = 0; activity = WIN[n];
   for (const t of TAXA) { let k = 0; for (const rec of t.recs) if (gap(rec.doy, n) <= WINDOW) k++; if (k) { const w = Math.sqrt(k); pool.push({t, w}); poolW += w; } }
@@ -726,6 +727,7 @@ function hit(px, py){
   return best;
 }
 function log(b){
+  if (moving) return;
   const isNew = !book[b.t.id];
   if (isNew) { book[b.t.id] = Date.now(); saveBook(); }
   b.logged = true; b.pulse = 1; b.dwell = Math.min(b.dwell, b.age + 8 + Math.random()*8);
@@ -771,17 +773,18 @@ $('closeCard').addEventListener('click', hideCard);
 /* ---------- readout, slider, histogram ---------- */
 const fmt = n => n.toLocaleString('en-US');
 function readout(){
-  const [m, d] = fromDoy(night);
+  const shown = moving || night, [m, d] = fromDoy(shown);
   $('date').textContent = d + ' ' + MONTHS[m-1];
   const got = pool.reduce((k, p) => k + (book[p.t.id] ? 1 : 0), 0);
   $('stat').innerHTML = pool.length
     ? '<b>' + fmt(activity) + '</b> farm records within a week of this night. You have logged <b>' + got + '</b> of its <b>' + fmt(pool.length) + '</b> taxa.'
     : 'No farm records within a week of this night.';
   $('nbCount').textContent = fmt(loggedIds().length);
-  $('doy').value = night;
+  $('doy').value = shown;
   $('doy').setAttribute('aria-valuetext', d + ' ' + MONTHS[m-1]);
 }
-function drawHist(){
+function drawHist(at){
+  const lit = at || night;
   const c = $('hist'), box = c.getBoundingClientRect(); if (!box.width) return;
   c.width = Math.round(box.width * DPR); c.height = Math.round(box.height * DPR);
   const g = c.getContext('2d'); g.scale(DPR, DPR); const w = box.width, h = box.height, pad = 4;
@@ -789,15 +792,19 @@ function drawHist(){
   const max = Math.max.apply(null, vals), bw = (w - pad*2)/bins;
   g.fillStyle = 'rgba(185,166,255,.08)'; g.fillRect(0, h-1, w, 1);
   for (let i = 0; i < bins; i++) {
-    const mid = i*5 + 3, inWin = gap(mid, night) <= WINDOW + 2, bh = vals[i] ? Math.max(2, Math.sqrt(vals[i]/max) * (h - 6)) : 0;
+    const mid = i*5 + 3, inWin = gap(mid, lit) <= WINDOW + 2, bh = vals[i] ? Math.max(2, Math.sqrt(vals[i]/max) * (h - 6)) : 0;
     g.fillStyle = inWin ? '#b9a6ff' : 'rgba(143,107,255,.42)';
     g.fillRect(pad + i*bw + .5, h - bh, Math.max(1, bw - 1.5), bh);
   }
 }
-let pending = 0;
+/* Dragging the slider changes the date readout at once, but the sheet only changes when the
+   drag settles. Until then `moving` holds the night being chosen and `night` stays the one
+   on the sheet, and log() refuses: a tap must never log an insect from the old night under
+   the new date. */
+let pending = 0, moving = 0;
 $('doy').addEventListener('input', e => {
-  night = +e.target.value; const [m, d] = fromDoy(night); $('date').textContent = d + ' ' + MONTHS[m-1]; drawHist();
-  clearTimeout(pending); pending = setTimeout(() => setNight(night, true), 220);
+  moving = +e.target.value; const [m, d] = fromDoy(moving); $('date').textContent = d + ' ' + MONTHS[m-1]; drawHist(moving);
+  clearTimeout(pending); pending = setTimeout(() => setNight(moving, true), 220);
 });
 $('busiest').addEventListener('click', () => setNight(BUSIEST, true));
 $('tonight').addEventListener('click', () => setNight(TODAY, true));
