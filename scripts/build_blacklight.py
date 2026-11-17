@@ -54,18 +54,26 @@ function readStore(){          // the stored notebook, or null when storage is u
   try { const v = JSON.parse(raw || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   catch(e) { return {}; }
 }
-function saveBook(replace){    // replace is true only for Clear notebook
-  // Another tab may have logged since this one loaded. Fold its entries in rather than
-  // writing this tab's copy over them.
-  if (!replace) { const other = readStore() || {}; for (const k of Object.keys(other)) if (k !== '__proto__' && !Object.prototype.hasOwnProperty.call(book, k)) book[k] = other[k]; }
-  try { localStorage.setItem('%(key)s', JSON.stringify(book)); kept = true; } catch(e) { kept = false; }
+function writeStore(){ try { localStorage.setItem('%(key)s', JSON.stringify(book)); kept = true; } catch(e) { kept = false; } }
+// Entries are taxon id -> time logged. `_cleared` is the time of the last Clear notebook.
+// A save is a merge of this tab's copy and the stored one, and the merge keeps only what
+// was logged after the latest clear either side knows of. So two tabs add up instead of
+// overwriting each other, and a tab that never heard about a clear cannot bring the
+// erased entries back with its next save.
+function saveBook(){
+  const other = readStore() || {}, cut = Math.max(+other._cleared || 0, +book._cleared || 0), next = {};
+  for (const src of [other, book]) for (const k of Object.keys(src)) if (k !== '_cleared' && k !== '__proto__' && +src[k] > cut) next[k] = src[k];
+  if (cut) next._cleared = cut;
+  book = next; writeStore();
 }
+function clearBook(){ book = {_cleared: Date.now()}; writeStore(); }
 book = readStore() || {};
 window.addEventListener('storage', e => { if (e.key === '%(key)s' || e.key === null) { book = readStore() || {}; bookChanged(); } });""" % {"key": STORE_KEY}
 
 STORE_MEMORY = """let book = {};
 const kept = false;
-function saveBook(){}"""
+function saveBook(){}
+function clearBook(){ book = {}; }"""
 
 # (file, family, style, weight). The latin subset of each face the CSS asks for, from
 # Google Fonts, all under the SIL Open Font License - the OFL-*.txt files beside them.

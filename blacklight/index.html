@@ -286,7 +286,7 @@ const NOW = new Date(); const TODAY = doyOf(NOW.getMonth()+1, NOW.getDate());
 
 /* ---------- notebook ----------
    build_blacklight.py writes the store here: `book`, `kept` (true when the notebook
-   survives a reload) and saveBook(replace). The store calls bookChanged() below when
+   survives a reload), saveBook() and clearBook(). The store calls bookChanged() below when
    another tab changes the notebook. Which store ships is one constant in that script,
    because web storage is a rule exception. BUILD_SPEC section 17. */
 let book = {}, kept = false;
@@ -298,15 +298,22 @@ function readStore(){          // the stored notebook, or null when storage is u
   try { const v = JSON.parse(raw || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
   catch(e) { return {}; }
 }
-function saveBook(replace){    // replace is true only for Clear notebook
-  // Another tab may have logged since this one loaded. Fold its entries in rather than
-  // writing this tab's copy over them.
-  if (!replace) { const other = readStore() || {}; for (const k of Object.keys(other)) if (k !== '__proto__' && !Object.prototype.hasOwnProperty.call(book, k)) book[k] = other[k]; }
-  try { localStorage.setItem('blacklight.book', JSON.stringify(book)); kept = true; } catch(e) { kept = false; }
+function writeStore(){ try { localStorage.setItem('blacklight.book', JSON.stringify(book)); kept = true; } catch(e) { kept = false; } }
+// Entries are taxon id -> time logged. `_cleared` is the time of the last Clear notebook.
+// A save is a merge of this tab's copy and the stored one, and the merge keeps only what
+// was logged after the latest clear either side knows of. So two tabs add up instead of
+// overwriting each other, and a tab that never heard about a clear cannot bring the
+// erased entries back with its next save.
+function saveBook(){
+  const other = readStore() || {}, cut = Math.max(+other._cleared || 0, +book._cleared || 0), next = {};
+  for (const src of [other, book]) for (const k of Object.keys(src)) if (k !== '_cleared' && k !== '__proto__' && +src[k] > cut) next[k] = src[k];
+  if (cut) next._cleared = cut;
+  book = next; writeStore();
 }
+function clearBook(){ book = {_cleared: Date.now()}; writeStore(); }
 book = readStore() || {};
 window.addEventListener('storage', e => { if (e.key === 'blacklight.book' || e.key === null) { book = readStore() || {}; bookChanged(); } });
-let firstLogDone = Object.keys(book).length > 0;
+let firstLogDone = loggedIds().length > 0;
 
 /* ---------- seeded random ---------- */
 function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -913,7 +920,7 @@ $('closeBook').addEventListener('click', () => { $('book').hidden = true; behind
 // Each of these hides the button that was just pressed, so move focus to one that is left.
 $('clear').addEventListener('click', () => { $('clear').hidden = true; $('clearYes').hidden = false; $('clearNo').hidden = false; $('clearNo').focus(); });
 $('clearNo').addEventListener('click', () => { resetClear(); $('clear').focus(); });
-$('clearYes').addEventListener('click', () => { book = {}; saveBook(true); bugs.forEach(b => b.logged = false); readout(); openBook(); });
+$('clearYes').addEventListener('click', () => { clearBook(); bugs.forEach(b => b.logged = false); readout(); openBook(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('book').hidden) $('closeBook').click(); else hideCard(); } });
 
 /* ---------- sound: a synthesised cricket chorus, louder on busier nights ---------- */

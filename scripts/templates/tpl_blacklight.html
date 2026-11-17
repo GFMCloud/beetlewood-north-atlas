@@ -280,11 +280,11 @@ const NOW = new Date(); const TODAY = doyOf(NOW.getMonth()+1, NOW.getDate());
 
 /* ---------- notebook ----------
    build_blacklight.py writes the store here: `book`, `kept` (true when the notebook
-   survives a reload) and saveBook(replace). The store calls bookChanged() below when
+   survives a reload), saveBook() and clearBook(). The store calls bookChanged() below when
    another tab changes the notebook. Which store ships is one constant in that script,
    because web storage is a rule exception. BUILD_SPEC section 17. */
 /*__NOTEBOOK_STORE__*/
-let firstLogDone = Object.keys(book).length > 0;
+let firstLogDone = loggedIds().length > 0;
 
 /* ---------- seeded random ---------- */
 function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -891,7 +891,7 @@ $('closeBook').addEventListener('click', () => { $('book').hidden = true; behind
 // Each of these hides the button that was just pressed, so move focus to one that is left.
 $('clear').addEventListener('click', () => { $('clear').hidden = true; $('clearYes').hidden = false; $('clearNo').hidden = false; $('clearNo').focus(); });
 $('clearNo').addEventListener('click', () => { resetClear(); $('clear').focus(); });
-$('clearYes').addEventListener('click', () => { book = {}; saveBook(true); bugs.forEach(b => b.logged = false); readout(); openBook(); });
+$('clearYes').addEventListener('click', () => { clearBook(); bugs.forEach(b => b.logged = false); readout(); openBook(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('book').hidden) $('closeBook').click(); else hideCard(); } });
 
 /* ---------- sound: a synthesised cricket chorus, louder on busier nights ---------- */
