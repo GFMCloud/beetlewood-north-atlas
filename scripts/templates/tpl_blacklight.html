@@ -78,10 +78,17 @@ button{font:inherit;color:inherit;cursor:pointer}
   font-family:var(--f-display);font-style:italic;font-size:1.1rem;pointer-events:none}
 
 /* Specimen label: white card stock, black print, the way a pinned insect is labelled. */
+/* The card is a frame that never scrolls: the close button on top and the link in its foot
+   are always in reach. Only the body between them scrolls, as a last resort; fitCard()
+   first drops the month strip and count (.brief). */
 .card{position:absolute;z-index:5;width:min(362px,calc(100% - 32px));background:var(--sheet);color:var(--ink);border-radius:6px;
-  padding:16px 16px 14px;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(143,107,255,.35);
+  display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(143,107,255,.35);
   right:max(16px,env(safe-area-inset-right,0px));top:calc(var(--top-h) + (100% - var(--top-h) - var(--bottom-h))/2);transform:translateY(-50%);
-  box-sizing:border-box;max-height:calc(100% - var(--top-h) - var(--bottom-h) - 16px);overflow:auto;overscroll-behavior:contain}
+  box-sizing:border-box;max-height:calc(100% - var(--top-h) - var(--bottom-h) - 16px);overflow:hidden}
+.card-in{padding:16px 16px 4px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.card-foot{flex:none;padding:6px 16px 14px}
+.card.brief .more{display:none}
+.card.brief .label{margin-bottom:8px}
 .card .flags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;padding-right:30px}
 .flag{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--ink-soft);color:var(--ink-soft)}
 .flag.new{background:var(--uv);border-color:var(--uv);color:#fff}
@@ -94,7 +101,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .strip i{height:8px;border-radius:2px;background:rgba(27,24,56,.12)}
 .strip i.on{background:var(--uv)}
 .strip-cap{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;font-family:var(--f-mono);font-size:.62rem;color:var(--ink-soft);text-align:center}
-.card .count{margin:8px 0 10px;font-size:.84rem;color:var(--ink-soft)}
+.card .count{margin:8px 0 6px;font-size:.84rem;color:var(--ink-soft)}
 .card a{color:#4a2fd0;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .x{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:transparent;font-size:1.3rem;line-height:1;color:inherit}
 .x:hover{background:rgba(27,24,56,.1)}
@@ -130,25 +137,40 @@ button{font:inherit;color:inherit;cursor:pointer}
   .btn{padding:6px 11px;font-size:.8rem}
   /* Above the bottom bar, not over it: the slider and jump buttons stay usable with a
      label open. Tighter than the desktop card so more of the sheet stays in view. */
-  .card{left:16px;right:16px;width:auto;top:auto;bottom:calc(var(--bottom-h) + 6px);transform:none;padding:12px 14px 12px;
+  .card{left:16px;right:16px;width:auto;top:auto;bottom:calc(var(--bottom-h) + 6px);transform:none;
     margin-left:max(0px,calc(env(safe-area-inset-left,0px) - 16px));margin-right:max(0px,calc(env(safe-area-inset-right,0px) - 16px))}
+  .card-in{padding:12px 14px 2px}
+  .card-foot{padding:6px 14px 12px}
   .card h2{font-size:1.3rem}
+  /* brief on a phone: as short as the label can be made, to keep the sheet in view */
+  .card.brief .card-in{padding-top:10px}
+  .card.brief .card-foot{padding:4px 14px 10px}
+  .card.brief h2{font-size:1.2rem}
+  .card.brief .flag{font-size:.64rem;padding:1px 7px}
+  .card.brief .flags{margin-bottom:5px}
+  .card.brief .label{font-size:.7rem;line-height:1.35;padding:5px 8px;margin:6px 0}
   .card .flags{margin-bottom:6px}
   .label{margin:8px 0 8px}
   .card .count{margin:6px 0 8px}
 }
-/* A phone on its side: wide but very short. Keep the bottom bar to one row so the sheet
-   gets the height, and tighten the card, which scrolls when it cannot fit. */
-@media (min-width:721px) and (max-height:520px){
-  .bottom{padding-block:14px calc(10px + env(safe-area-inset-bottom,0px))}
-  .when{flex-basis:190px}
+/* A phone on its side: short, whatever its width. One-row bottom bar so the sheet gets the
+   height, and the card on the right as on a desktop. Comes after the narrow rules on
+   purpose: between 560 and 720 px wide both match and this one has to win. */
+@media (min-width:560px) and (max-height:520px){
+  .bottom{padding-block:14px calc(10px + env(safe-area-inset-bottom,0px));gap:12px}
+  .when{flex:0 0 150px}
   .when .date{font-size:1.4rem}
   .when .stat{font-size:.74rem;min-height:0}
-  .year{flex-basis:220px}
+  .year{flex:1 1 180px;order:0}
   .btn{padding:6px 11px;font-size:.8rem}
-  .card{padding:12px 14px}
-  .card h2{font-size:1.3rem}
-  .label{margin:8px 0}
+  .card{left:auto;right:max(16px,env(safe-area-inset-right,0px));width:min(362px,calc(100% - 32px));margin:0;bottom:auto;
+    top:calc(var(--top-h) + (100% - var(--top-h) - var(--bottom-h))/2);transform:translateY(-50%)}
+  .card-in{padding:10px 14px 2px}
+  .card-foot{padding:4px 14px 10px}
+  .when .you{display:none}
+  .card h2{font-size:1.25rem}
+  .card .flags{margin-bottom:5px}
+  .label{margin:6px 0;padding:5px 8px}
 }
 </style>
 
@@ -171,15 +193,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 
   <aside class="card" id="card" hidden aria-live="polite">
     <button class="x" id="closeCard" aria-label="Close label">&times;</button>
+    <div class="card-in" id="cardIn">
     <div class="flags" id="cFlags"></div>
     <h2 id="cName"></h2>
     <p class="sci" id="cSci"></p>
     <p class="place" id="cPlace"></p>
     <div class="label" id="cLabel"></div>
+    <div class="more">
     <div class="strip" id="cStrip"></div>
     <div class="strip-cap"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div>
     <p class="count" id="cCount"></p>
-    <a id="cLink" href="#" target="_blank" rel="noopener">See Roy's photo on iNaturalist</a>
+    </div>
+    </div>
+    <div class="card-foot"><a id="cLink" href="#" target="_blank" rel="noopener">See Roy's photo on iNaturalist</a></div>
   </aside>
 
   <footer class="bar bottom" id="bottom">
@@ -574,7 +600,7 @@ function layout(){
   S = clamp(Math.sqrt(sheet.w * sheet.h) / 520, .8, 1.35);
   sprites.clear();
   paintBg(); drawHist();
-  const hint = $('hint'); hint.style.top = (sheet.y + sheet.h - 34) + 'px'; hintShow();
+  const hint = $('hint'); hint.style.top = (sheet.y + sheet.h - 34) + 'px'; hintShow(); fitCard();
   $('quiet').style.top = (sheet.y + sheet.h/2) + 'px';
 }
 
@@ -779,9 +805,20 @@ function showCard(t, isNew){
   const ys = recs.map(r => r.y), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   $('cCount').textContent = recs.length === 1 ? 'Logged once on the farm, in ' + y0 + '.' : 'Logged ' + recs.length + ' times on the farm, ' + (y0 === y1 ? 'all in ' + y0 : y0 + ' to ' + y1) + '.';
   $('cLink').href = 'https://www.inaturalist.org/observations/' + near.obs;   // the record the label prints
-  $('card').hidden = false;
+  $('card').hidden = false; fitCard();
 }
 function hideCard(){ $('card').hidden = true; }
+/* Show the whole label when it fits and leaves the sheet in view. Otherwise drop the month
+   strip and the count, which keeps the name, the printed label and the link on screen
+   without scrolling on every phone size tried. */
+function fitCard(){
+  const c = $('card'); if (c.hidden) return;
+  c.classList.remove('brief');
+  const box = c.getBoundingClientRect(), app = $('app').getBoundingClientRect(), inner = $('cardIn');
+  const ix = Math.max(0, Math.min(box.right - app.left, sheet.x + sheet.w) - Math.max(box.left - app.left, sheet.x));
+  const iy = Math.max(0, Math.min(box.bottom - app.top, sheet.y + sheet.h) - Math.max(box.top - app.top, sheet.y));
+  if (inner.scrollHeight > inner.clientHeight + 1 || ix * iy > .6 * sheet.w * sheet.h) c.classList.add('brief');
+}
 // The hint is for a first-time visitor looking at insects. Not after a first log, not on an
 // empty night beside "A cold sheet", and not on a sheet too short to spare the room.
 function hintShow(){ $('hint').style.opacity = (firstLogDone || !pool.length || sheet.h < 190) ? 0 : 1; }
@@ -794,7 +831,7 @@ function readout(){
   $('date').textContent = d + ' ' + MONTHS[m-1];
   const got = pool.reduce((k, p) => k + (book[p.t.id] ? 1 : 0), 0);
   $('stat').innerHTML = pool.length
-    ? '<b>' + fmt(activity) + '</b> farm record' + (activity === 1 ? '' : 's') + ' within a week of this night. You have logged <b>' + got + '</b> of its <b>' + fmt(pool.length) + '</b> ' + (pool.length === 1 ? 'taxon' : 'taxa') + '.'
+    ? '<b>' + fmt(activity) + '</b> farm record' + (activity === 1 ? '' : 's') + ' within a week of this night. <span class="you">You have logged <b>' + got + '</b> of its <b>' + fmt(pool.length) + '</b> ' + (pool.length === 1 ? 'taxon' : 'taxa') + '.</span>'
     : 'No farm records within a week of this night.';
   $('nbCount').textContent = fmt(loggedIds().length);
   $('doy').value = shown;
@@ -896,7 +933,7 @@ $('sound').addEventListener('click', () => {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   requestAnimationFrame(frame);
 })();
-window.__blacklight = {bugs, get night(){ return night; }, get pool(){ return pool.length; }, get target(){ return target; }, get kept(){ return kept; }};
+window.__blacklight = {bugs, sheet, get night(){ return night; }, get pool(){ return pool.length; }, get target(){ return target; }, get kept(){ return kept; }};
 /* scripts/screenshot.py calls this. The page is one canvas, so counting marks cannot tell
    a working sheet from an empty one; a returned string fails the weekly refresh. */
 window.__selfcheck = () => !TAXA.length ? 'no taxa in the payload'
