@@ -777,7 +777,7 @@ function readout(){
   $('stat').innerHTML = pool.length
     ? '<b>' + fmt(activity) + '</b> farm records within a week of this night. You have logged <b>' + got + '</b> of its <b>' + fmt(pool.length) + '</b> taxa.'
     : 'No farm records within a week of this night.';
-  $('nbCount').textContent = fmt(Object.keys(book).length);
+  $('nbCount').textContent = fmt(loggedIds().length);
   $('doy').value = night;
   $('doy').setAttribute('aria-valuetext', d + ' ' + MONTHS[m-1]);
 }
@@ -804,8 +804,12 @@ $('tonight').addEventListener('click', () => setNight(TODAY, true));
 
 /* ---------- notebook panel ---------- */
 function esc(s){ return String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
+/* The notebook can hold ids the payload no longer has: Roy refines a genus-level record to
+   a species and its taxon id changes at the next refresh. They stay stored in case the id
+   returns, and every count goes through here so the button and the panel always agree. */
+function loggedIds(){ return Object.keys(book).map(Number).filter(id => BY_ID.has(id)); }
 function openBook(){
-  const ids = Object.keys(book).map(Number).filter(id => BY_ID.has(id)).sort((a, b) => book[b] - book[a]);
+  const ids = loggedIds().sort((a, b) => book[b] - book[a]);
   $('bookTotal').innerHTML = '<b>' + fmt(ids.length) + '</b> of <b>' + fmt(TAXA.length) + '</b> insects and arachnids Roy has logged on the farm.';
   const tot = {}, got = {}; TAXA.forEach(t => { tot[t.order] = (tot[t.order] || 0) + 1; if (book[t.id]) got[t.order] = (got[t.order] || 0) + 1; });
   $('bookOrders').innerHTML = Object.keys(tot).sort((a, b) => tot[b] - tot[a]).map(o =>
