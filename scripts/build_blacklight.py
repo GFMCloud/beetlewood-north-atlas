@@ -17,13 +17,15 @@ THE PAYLOAD IS COMPOSED, NOT DUMPED, the same way step 5 does it. Per taxon it c
 name, a common name, order and family as indexes, and for each time it was logged the
 date and the observation id. Nothing else leaves farm_data.json, and NO COORDINATES ARE READ
 OR WRITTEN: farm_data.json has none per observation and this script never touches
-meta.lat or meta.lng. The whitelist assertion in compose() keeps it that way.
+meta.lat or meta.lng. tree_data.json is read for one thing only, a record count to
+reconcile against.
 
 Usage:
     python3 scripts/build_blacklight.py
 """
 import base64
 import collections
+import datetime
 import re
 import sys
 
@@ -81,6 +83,23 @@ FACES = [
 # which a visitor chooses to follow. The page itself loads nothing.
 LINKS_ALLOWED = {"https://www.inaturalist.org/observations/"}
 
+# Every link the page's own markup or script may name.
+HREFS_ALLOWED = {"../index.html", "#"} | LINKS_ALLOWED
+
+# (pattern, what it means). Matched case-insensitively against the page's code.
+DENY = [
+    (r"<script\b[^>]*\bsrc\s*=", "references an external script"),
+    (r"<(link|img|iframe|video|audio|source|object|embed|picture|base|form)\b|\bsrc\s*=",
+     "has an element that loads or sends something"),
+    (r"@import|\burl\s*\(", "has a CSS import or url()"),
+    (r"\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts)\b|\bimport\s*\(",
+     "makes a network call"),
+    (r"\b(sessionStorage|indexedDB|cookieStore|caches)\b|document\s*\.\s*cookie",
+     "uses a store other than the one section 17.2 allows"),
+    (r"\b(lat|lng|lon|latitude|longitude|coords?|geolocation)\b",
+     "names a coordinate"),
+]
+
 TAXON_KEYS = {"i", "s", "c", "o", "f", "r", "d", "u"}
 
 
@@ -88,8 +107,9 @@ def obs_id(o):
     return int(o["url"].rsplit("/", 1)[1])
 
 
-def compose(farm, taxonomy):
-    """farm_data + taxonomy -> the payload, and the counts the build prints."""
+def compose(farm, taxonomy, tree):
+    """farm_data + taxonomy -> the payload, and the counts the build prints.
+    tree_data.json is read only to reconcile against."""
     by_taxon = collections.defaultdict(list)
     kept = undated = 0
     for o in farm["observations"]:
@@ -99,6 +119,11 @@ def compose(farm, taxonomy):
         if not o.get("d"):
             undated += 1            # cannot land on a night of the year
             continue
+        try:
+            datetime.date.fromisoformat(o["d"])
+        except ValueError:
+            sys.exit(f"ERROR: observation {o.get('url')} has a date that is not a real "
+                     f"calendar day: {o['d']!r}. The page would silently never show it.")
         by_taxon[o["tid"]].append(o)
 
     rows = []
@@ -144,8 +169,15 @@ def compose(farm, taxonomy):
     # CHECK BEFORE WRITING, like every other step.
     records = sum(len(t["d"]) for t in taxa)
     assert taxa, "no insect or arachnid taxa in farm_data.json - refusing to build an empty sheet"
-    assert records + undated == kept, \
-        f"records do not reconcile: {records} in the payload + {undated} undated != {kept} kept"
+    # Reconcile against a count this script did not make: the tree step 3 built from the
+    # same observations, whose own totals build_tree.py asserts. A filter here that drifted
+    # from the atlas, or a record dropped or doubled on the way, shows up as a difference.
+    in_tree = sum(k["o"] for k in tree["tree"].get("k", []) if k["n"] in KEEP)
+    assert records + undated == kept == in_tree, \
+        (f"records do not reconcile: {records} in the payload + {undated} undated, {kept} "
+         f"kept from farm_data.json, {in_tree} under {' + '.join(KEEP)} in tree_data.json")
+    # The two whitelists below are true of the code above as written. They are here for the
+    # next edit: adding a field to the payload has to be a decision, not a side effect.
     assert set(payload) == {"meta", "orders", "families", "taxa"}
     assert set(payload["meta"]) == {"generated", "farm", "years"}, "meta carries an extra field"
     for t in taxa:
@@ -161,7 +193,15 @@ def compose(farm, taxonomy):
 
 def font_css():
     """@font-face rules with the vendored files inlined. No CDN - BUILD_SPEC section 9."""
-    rules = []
+    if not FACES:
+        return ""
+    # The OFL asks that the copyright and licence travel with the fonts. The texts cannot
+    # sit in the page, so the page names them and says where they are.
+    rules = ["/* Fonts embedded below: Spectral, copyright 2017 The Spectral Project Authors; "
+             "Schibsted Grotesk, copyright 2023 The Schibsted-Grotesk Project Authors; "
+             "DM Mono, copyright 2020 The DM Mono Project Authors. Each is licensed under the "
+             "SIL Open Font License, Version 1.1. The licence texts are the OFL-*.txt files "
+             "in scripts/vendor/fonts/ of this site's source repository. */"]
     for name, family, style, weight in FACES:
         p = FONTS / name
         if not p.exists():
@@ -178,42 +218,49 @@ def font_css():
 
 def build(persist=PERSIST_NOTEBOOK):
     """Return (page text, counts). Writes nothing."""
-    payload, counts = compose(load("farm_data.json"), load("taxonomy.json"))
+    payload, counts = compose(load("farm_data.json"), load("taxonomy.json"),
+                              load("tree_data.json"))
     src = (TPL / "tpl_blacklight.html").read_text()
 
-    tokens = (("/*__BLACKLIGHT__*/", dump(payload)),
+    # dump() escapes "</". This goes further and leaves no "<" in the block at all, because
+    # "<!--" followed by "<script" inside a script element also changes how the rest of
+    # the page is parsed. \u003c is the same character to JSON.parse.
+    tokens = (("/*__BLACKLIGHT__*/", dump(payload).replace("<", "\\u003c")),
               ("/*__NOTEBOOK_STORE__*/", STORE_PERSIST if persist else STORE_MEMORY),
               ("/*__FONTS__*/", font_css()))
     for token, _ in tokens:
         if src.count(token) != 1:
             sys.exit(f"ERROR: tpl_blacklight.html must hold {token} exactly once, "
                      f"found {src.count(token)}")
-    page = src
+    page = code = src
     for token, value in tokens:
         page = page.replace(token, value)
-        # `src` is the page with the fonts left out: the text checks below run on it, so
+        # `code` is what a person wrote: the template plus the store, with the payload and
+        # the fonts left out. The text checks run on it. The payload is inert JSON that the
+        # page only ever writes as text, and it is checked by structure in compose(), so
+        # a common name that happens to contain "http://" cannot fail the build and
         # 150 KB of base64 can neither hide a hit nor fake one.
-        src = src.replace(token, "" if token == "/*__FONTS__*/" else value)
+        code = code.replace(token, value if token == "/*__NOTEBOOK_STORE__*/" else "")
 
-    # The same offline-safe convention build_pages.py enforces, plus the things this page
-    # could get wrong that the atlas cannot. CHECK BEFORE WRITING.
+    # The offline-safe convention build_pages.py enforces, plus what this page could get
+    # wrong that the atlas cannot. CHECK BEFORE WRITING. This is a deny list of the ways a
+    # page loads or sends something, matched whatever the case or spacing. It catches a
+    # careless edit; it is not a proof against someone trying to get round it.
     assert "/*__" not in page, "blacklight/index.html has an unfilled placeholder"
-    assert "<script src=" not in src, "blacklight/index.html references an external script"
-    assert "<link" not in src and "@import" not in src and "url(" not in src, \
-        "blacklight/index.html loads an external stylesheet, font or image"
-    urls = set(re.findall(r"https?://[^\s'\"<>)]*", src))
+    for pattern, what in DENY:
+        hit = re.search(pattern, code, re.I)
+        assert not hit, f"blacklight/index.html {what}: {hit.group(0)!r}"
+    hrefs = set(re.findall(r"""\bhref\s*=\s*["']([^"']*)""", code, re.I))
+    assert hrefs <= HREFS_ALLOWED, f"unexpected link in blacklight/index.html: {sorted(hrefs - HREFS_ALLOWED)}"
+    urls = set(re.findall(r"(?:https?:)?//[\w-]+(?:\.[\w-]+)+[^\s'\"<>)]*", code, re.I))
     assert urls <= LINKS_ALLOWED, f"unexpected URL in blacklight/index.html: {sorted(urls - LINKS_ALLOWED)}"
-    assert "sessionStorage" not in src and "indexedDB" not in src and "document.cookie" not in src, \
-        "blacklight/index.html uses a store other than the one section 17.2 allows"
-    uses = re.findall(r"localStorage\s*(.{0,28})", src)
+    uses = re.findall(r"localStorage\s*(.{0,28})", code)
     if persist:
         allowed = (f".getItem('{STORE_KEY}'", f".setItem('{STORE_KEY}'")
         assert len(uses) == 2 and all(u.startswith(allowed) for u in uses), \
             f"localStorage may only read and write '{STORE_KEY}', found: {uses}"
     else:
         assert not uses, "PERSIST_NOTEBOOK is off but the page still uses localStorage"
-    assert not re.search(r'"(lat|lng|latitude|longitude)"\s*:', src), \
-        "blacklight/index.html carries a coordinate field"
 
     assert page.count("url(data:font/woff2;base64,") == len(FACES) == page.count("url("), \
         "blacklight/index.html has a url() that is not an inlined font"
@@ -232,7 +279,7 @@ def main():
     print(f"\nblacklight night: {c['taxa']} taxa, {c['records']} records, "
           f"{c['orders']} orders, {c['families']} families"
           + (f", {c['undated']} undated records left out" if c["undated"] else ""))
-    print("records reconcile; no coordinates, no external requests; notebook: "
+    print("records reconcile with tree_data.json; no coordinates, no external requests; notebook: "
           + (f"localStorage key '{STORE_KEY}' (exception PENDING, BUILD_SPEC 17.2)"
              if PERSIST_NOTEBOOK else "in memory only, no web storage"))
 
