@@ -10,9 +10,10 @@ python3 scripts/build_tree.py           # 3. fold     -> data/tree_data.json    
 python3 scripts/fetch_gap_pool.py       # 4. iNat API -> data/gap_pool.json     (network)
 python3 scripts/fetch_county.py         # 4b. iNat API -> data/county.json      (network)
 python3 scripts/build_pages.py          # 5. inline   -> index.html + explore/  (offline)
+python3 scripts/build_blacklight.py     # 6. inline   -> blacklight/index.html  (offline)
 ```
 
-Steps 2, 3 and 5 are offline and run in well under a second, so iterating on visuals never
+Steps 2, 3, 5 and 6 are offline and run in well under a second, so iterating on visuals never
 needs the API. `inat.py` is a shared helper, not a step.
 
 **Two scopes live in `inat.py` and must not be conflated:** `FARM_RADIUS_KM = 2` is the
@@ -89,6 +90,21 @@ changing the ranking.
 `COUNT_EXP` lives at the top of the file and ships at 0.5. BUILD_SPEC §7 has the calibration
 and, importantly, which population it was measured on.
 
+**6. `build_blacklight.py`** - builds `blacklight/index.html`, the Blacklight Night game: a
+second page beside the atlas, linked from its header (BUILD_SPEC §17). It reads
+`farm_data.json` and `taxonomy.json`, keeps Insecta and Arachnida, and ships one row per
+taxon - names, order, family, the dates it was logged and the id of the latest observation.
+It never reads a coordinate. `load()` and `dump()` come from `build_pages.py`.
+
+Three things are particular to it. **The fonts are vendored** in `scripts/vendor/fonts/` and
+inlined as `data:` URIs, because the repo allows no CDN; the `OFL-*.txt` licences beside
+them have to stay. **The notebook store is one constant**, `PERSIST_NOTEBOOK`: `True` keeps
+the visitor's notebook in `localStorage` under the key `blacklight.book`, which is a rule
+exception **pending Graham's OK**; `False` ships an in-memory notebook and the build then
+asserts the page has no web storage at all. **Its assertions are its own** - records
+reconcile, payload fields are whitelisted, no external request, no other storage - and it
+leaves the `build_pages.py` assertions alone, so the atlas pages are held to the old rule.
+
 ## The one non-obvious rule
 
 69 records are identified only as far as a genus or family. Folded naively they get absorbed
@@ -102,8 +118,10 @@ shipping numbers that do not add up. Do not relax those assertions to make a cha
 
 ## Editing the views
 
-`index.html`, `explore/explorer-2pane.html` and `explore/sunburst-zoom.html` are **generated**.
-Edit `scripts/templates/*.html` and re-run `build_pages.py` - hand edits to the 376 KB /
+`index.html`, `explore/explorer-2pane.html`, `explore/sunburst-zoom.html` and
+`blacklight/index.html` are **generated**.
+Edit `scripts/templates/*.html` and re-run `build_pages.py` (or `build_blacklight.py` for the
+game) - hand edits to the 376 KB /
 646 KB / 991 KB output files are overwritten. Do not open them to read the code either; the
 templates are the same views at ~20-45 KB with no inlined data.
 
@@ -133,7 +151,13 @@ fails a page that renders nothing at all, and exits non-zero so CI can gate on i
 pip3 install --user playwright && python3 -m playwright install chromium   # once
 python3 scripts/screenshot.py explore/*.html
 python3 scripts/screenshot.py --tabs index.html   # clicks every [data-tab] and shoots each
+python3 scripts/screenshot.py blacklight/index.html
 ```
+
+The game page is a single canvas, so counting marks proves nothing about it. A page can
+define `window.__selfcheck()` and return a sentence saying what is wrong; `screenshot.py`
+fails the page when it does. `blacklight/index.html` reports no taxa, an empty pool on the
+busiest night, or nothing on the sheet.
 
 Use `python3 -m playwright`, not a bare `playwright` - pip puts the CLI somewhere that is
 usually not on PATH.

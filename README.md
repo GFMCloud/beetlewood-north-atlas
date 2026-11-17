@@ -5,7 +5,9 @@
 Interactive atlas over Roy Morris's (`roymorrisii`) iNaturalist records, scoped to his 6 acre
 farm in Griffin, GA. Five views: an Overview, a taxonomic Tree of Life, a seasonal phenology
 calendar, a data derived "what he logs" interest profile, and a gap checklist of nearby
-species he has not recorded yet, ranked by that interest profile.
+species he has not recorded yet, ranked by that interest profile. Beside it sits **Blacklight
+Night** (`blacklight/index.html`), a small game over the same records: pick a night of the
+year and log the insects Roy recorded on the farm around that date.
 
 **`BUILD_SPEC.md` is the source of truth** for decisions, formulas, data model and hosting.
 Read it before changing anything.
@@ -17,7 +19,12 @@ Read it before changing anything.
 
 - `index.html` - **the atlas.** Six tabs, self contained, ~1.1 MB, opens by double click.
   Generated - edit `scripts/templates/tpl_atlas.html`, never this.
-- `scripts/` - 6 step pipeline, working. Offline steps run in under a second.
+- `blacklight/index.html` - **Blacklight Night**, the game. Self contained, ~350 KB, fonts
+  inlined. Generated - edit `scripts/templates/tpl_blacklight.html`, never this. Built on a
+  branch 2026-11-16 and **not yet deployed**; its use of `localStorage` for the notebook is a
+  rule exception still pending Graham's OK. BUILD_SPEC §17.
+- `scripts/` - 6 step pipeline, working, plus step 6 for the game. Offline steps run in under
+  a second.
 - `explore/explorer-2pane.html`, `explore/sunburst-zoom.html` - the two taxonomy views as
   standalone pages. The atlas ports both into its Tree of Life tab; these are still generated
   because a single view is sometimes the thing you want.
@@ -42,6 +49,7 @@ index.html     THE PRODUCT - the assembled atlas (generated)
 scripts/       the pipeline + templates + vendored D3 (scripts/README.md)
 data/          farm_data, taxonomy, interest, tree_data, gap_pool, taxa_cache
 explore/       generated single-view taxonomy pages
+blacklight/    generated Blacklight Night game page (BUILD_SPEC §17)
 shots/         screenshot.py output - gitignored
 wireframe/     superseded 4 tab prototype
 archive/       superseded prototypes
@@ -60,6 +68,7 @@ python3 scripts/build_interest.py               # step 2  (offline)
 python3 scripts/build_tree.py                   # step 3  (offline)
 python3 scripts/fetch_gap_pool.py               # step 4  (network)
 python3 scripts/build_pages.py                  # step 5  (offline)
+python3 scripts/build_blacklight.py             # step 6  (offline) - blacklight/index.html
 ```
 
 The iNat API is public read and needs no credentials. It is reachable from a normal machine

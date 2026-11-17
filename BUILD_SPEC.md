@@ -99,6 +99,11 @@ invariant is that the totals reconcile, which `build_tree.py` asserts. His full 
    `index.html`), all five tabs render, 1,939 sunburst paths, 50 gap rows, zero console
    errors.
 
+5. **Blacklight Night - BUILT, NOT YET DEPLOYED** (2026-11-16). A second page beside the
+   atlas at `blacklight/index.html`: a game over the same records, linked from the atlas
+   header. Built by step 6 and refreshed by the same weekly job. §17 has the design, and
+   §17.2 holds a rule exception that is **pending Graham's OK**.
+
 **The output is `index.html`, not `atlas.html`.** Pages in deploy-from-a-branch mode serves
 the repo root, so the file has to be `index.html` for Roy to get a bare URL rather than one
 with a path on the end. Earlier drafts of this spec called it `atlas.html` throughout.
@@ -122,15 +127,19 @@ scripts/           the pipeline (see scripts/README.md)
   fetch_gap_pool.py      step 4  (network)
   fetch_county.py        step 4b (network) - county + statewide context, §16
   build_pages.py         step 5  (offline) - also composes the atlas payload
+  build_blacklight.py    step 6  (offline) - the Blacklight Night page, §17
   screenshot.py          verification helper, NOT a pipeline step
-  templates/         tpl_explorer.html, tpl_sunburst.html, tpl_atlas.html
+  templates/         tpl_explorer.html, tpl_sunburst.html, tpl_atlas.html,
+                     tpl_blacklight.html
   vendor/            d3.v7.min.js (v7.9.0)
+                     fonts/ - six woff2 files + their OFL licences, §17.3
 data/              farm_data.json, taxonomy.json, interest.json, tree_data.json,
                    gap_pool.json, county.json, taxa_cache.json
                    NO CSV HERE - the export carries obscured-species coordinates and is
                    gitignored and kept outside the repo. See §11.
 explore/           explorer-2pane.html, sunburst-zoom.html  (GENERATED)
                    still shipped as standalone single-view pages
+blacklight/        index.html - the Blacklight Night game  (GENERATED, ~350 KB), §17
 shots/             screenshot.py output - gitignored, not part of the product
 wireframe/         index.html - prototype, superseded by the assembled app
 archive/           explorations.html - radial tree + brain map, not in the product
@@ -147,6 +156,7 @@ archive/           explorations.html - radial tree + brain map, not in the produ
 | 4 | `fetch_gap_pool.py` | iNat API -> `data/gap_pool.json` | yes |
 | 4b | `fetch_county.py` | iNat API -> `data/county.json` | yes |
 | 5 | `build_pages.py` | all five JSONs + D3 -> `explore/*.html` **and `index.html`** | no |
+| 6 | `build_blacklight.py` | farm_data + taxonomy + vendored fonts -> `blacklight/index.html` | no |
 
 Run in that order. Conventions the pipeline enforces and you must keep:
 
@@ -161,9 +171,16 @@ Run in that order. Conventions the pipeline enforces and you must keep:
   equals `meta.total_obs`.
 - `build_pages.py` asserts no external `<script src>`, no web storage, and no unfilled
   placeholder survive inlining, **before** writing the file.
+- `build_blacklight.py` asserts, **before** writing: the records in its payload reconcile
+  with the insect and arachnid observations it read, the payload carries only the fields
+  §17.1 lists, no coordinate field, no external script, stylesheet, font or image, no URL
+  other than the iNaturalist observation link, and no web storage beyond the one key §17.2
+  allows. It does **not** relax the `build_pages.py` assertion; the atlas pages still ship
+  with no web storage at all.
 - Templates carry `/*__DATA__*/`, `/*__TREE__*/`, `/*__ATLAS__*/` and `/*__D3__*/`
-  placeholders; each template uses whichever it needs. Edit templates, never the generated
-  HTML.
+  placeholders; each template uses whichever it needs. `tpl_blacklight.html` carries its own
+  three: `/*__BLACKLIGHT__*/`, `/*__FONTS__*/` and `/*__NOTEBOOK_STORE__*/`. Edit templates,
+  never the generated HTML.
 - **Step 5 composes the atlas payload, it does not dump the JSONs.** `farm_data.json` is
   550 KB and the atlas needs four fields of it; the gap subtraction needs 4,381 life-list
   ids the browser would only use to compute one boolean per pool row. Both fold offline in
@@ -358,6 +375,10 @@ rather than dumping the source JSONs (§5) and the tree is inlined once.
   placeholder. Keep that fallback; do not claim the pages are fully offline without it.
 - **No web storage means the dark mode toggle cannot persist** across loads. That is a
   deliberate trade, not an oversight. Roy will re-toggle each visit.
+- **One exception to "no web storage" is PROPOSED and PENDING Graham's OK:** the Blacklight
+  Night page keeps the visitor's notebook in `localStorage`. It applies to
+  `blacklight/index.html` only and is not settled until Graham says so - §17.2. "No CDN"
+  has no exception: that page's fonts are vendored and inlined - §17.3.
 - **Validated palette**, class -> colour fixed. Reference `--c-<Class>` custom properties,
   never raw hex.
 
@@ -445,6 +466,9 @@ Ranks present: `root, class, order, family, genus, species`, plus `stub` and `un
   observations carry `d m y cls g sci com tid q img url`. Verify before any future push:
 
       python3 -c "import re,pathlib; print(sorted(set(re.findall(r'\"(?:lat|lng)\":(-?\d+\.?\d*)', pathlib.Path('index.html').read_text()))))"
+
+  `blacklight/index.html` exposes less: it does not carry the farm centre either. The same
+  command pointed at it prints `[]`, and `build_blacklight.py` asserts that on every build.
 - The farm boundary is a lat/lng radius, not an official iNat place, so a few edge records
   are approximate.
 - "Species" as distinct `scientific_name` runs slightly higher than iNat's leaf species count.
@@ -579,8 +603,12 @@ If something proposes adding a connector or an API key for iNaturalist, it has n
 - `python3 scripts/build_interest.py` - classes, families and genera all scored, coverage
   reported.
 - `python3 scripts/build_pages.py` - offline safety assertions pass.
-- `python3 scripts/screenshot.py --tabs index.html explore/*.html` - shoots each page and,
-  with `--tabs`, every `[data-tab]` on it. Separates real console errors from the expected
+- `python3 scripts/build_blacklight.py` - its assertions pass and it prints
+  `records reconcile`.
+- `python3 scripts/screenshot.py --tabs index.html explore/*.html blacklight/index.html` -
+  shoots each page and, with `--tabs`, every `[data-tab]` on it. A page that defines
+  `window.__selfcheck` is also asked whether it works; the game page is one canvas, so a
+  count of marks cannot tell (§17.4). Separates real console errors from the expected
   offline photo failures, flags a page that renders zero marks, and exits non-zero so it can
   gate a build. PNGs land in `shots/`, which is **gitignored** - attach them, do not expect
   them in `git status`. A real click is tried first and a DOM click is the fallback, so
@@ -764,3 +792,125 @@ richness is likely higher - which is what a Chao2 figure is formally defined to 
 bound. It says nothing about *when* anything will be found, which is why it is drawn as a
 flat band and never as an extrapolated curve. The bias-corrected form is used rather than
 the classic `q1^2/(2*q2)` so the cron cannot divide by zero in a future week.
+
+## 17. Blacklight Night
+
+Added 2026-11-16. A second page, not a seventh tab: `blacklight/index.html`, a one-page
+canvas game over the same records. The visitor picks a night of the year on a slider, a lit
+sheet fills with the insects and arachnids Roy logged on the farm within 7 days of that
+date in any year, and tapping one logs it in a notebook and shows a specimen label with a
+link to his iNaturalist observation.
+
+**Status: built and verified on a branch, not deployed.** A push to `master` is the deploy
+and Graham has not approved one. §17.2 must be answered first.
+
+**Its audience is any visitor, which §2 does not say.** §2 locks the atlas as a tool for
+Roy. This page is the first thing on the site made for someone else, at Graham's request.
+It is linked from the atlas header and changes nothing about the atlas itself.
+
+### 17.1 What it reads and what it ships
+
+`build_blacklight.py` (step 6, offline) reads `farm_data.json` and `taxonomy.json`, keeps
+the observations whose iconic group is Insecta or Arachnida, and composes a payload the
+same way step 5 does - aggregates, not a dump.
+
+```
+meta      generated, farm, years[min, max]
+orders[]  families[]          name tables, sorted
+taxa[]    i  taxon id          o  index into orders     d  dates logged, YYYYMMDD ints
+          s  scientific name   f  index into families   u  id of his latest observation
+          c  common name       r  rank, "" for species
+```
+
+At the 2026-10-25 snapshot: **1,245 taxa, 2,875 records, 19 orders, 191 families**, dated
+like every other count here. The invariant is that the records in the payload equal the
+Insecta and Arachnida observations read, which the script asserts.
+
+Things that are true by construction and asserted on every build:
+
+- **No coordinates, not even the farm centre.** The script never reads `meta.lat` or
+  `meta.lng`, and the per-taxon whitelist above has no place to put one.
+- **Nothing is fetched.** No script, stylesheet, font or image is loaded from anywhere; the
+  only URL in the page is the prefix of the observation link on a label. It does not
+  hotlink taxon photos, so it adds nothing to the media bandwidth §15 worries about.
+- **The drawings are not likenesses.** Each insect is generated in the browser from its
+  family and name. The notebook panel says so, and says that the records do not show which
+  insects came to a light. Do not reword the page to imply either.
+- **Sorted output.** Taxa sort on `(name, id)` and the name tables alphabetically, so the
+  file depends on the records and not on the order the API returned them (§12).
+
+Links between the two pages are relative and name the file (`blacklight/index.html`,
+`../index.html`), so they work from a double click, on GitHub Pages under its repo path
+and at a domain root alike.
+
+### 17.2 Web storage - PROPOSED EXCEPTION, PENDING GRAHAM'S OK
+
+**This is not a decision yet.** §9 says "no web storage" and `build_pages.py` asserts it.
+Only Graham can change that rule, and he has not answered. Until he does, treat this
+section as a proposal that happens to be the current build.
+
+The proposal: `blacklight/index.html`, and only that page, may use `localStorage` under the
+single key `blacklight.book` to keep the visitor's notebook across visits.
+
+- **Why it is worth an exception here and was not for dark mode.** Losing a theme toggle
+  costs one click. The notebook is the game's progress - 1,245 taxa to find over many
+  visits - and without storage every reload starts from zero.
+- **What is stored:** taxon ids the visitor tapped and when. Nothing about Roy's records
+  beyond what the page already ships, nothing that identifies the visitor, and it never
+  leaves the browser. The notebook panel says this in plain words and has a Clear button.
+- **It degrades, it does not break.** Reads and writes are in try/catch. With storage
+  blocked the game runs with a notebook that lasts until the page closes, and the panel
+  says that instead. Verified in a browser with `localStorage` made to throw.
+- **It is confined by an assertion, not by intent.** `build_blacklight.py` fails the build
+  if the page mentions `sessionStorage`, `indexedDB` or `document.cookie`, or uses
+  `localStorage` anywhere except to get and set that one key. `build_pages.py` is
+  untouched, so the atlas and both `explore/` pages still ship with none.
+
+**If the answer is no:** set `PERSIST_NOTEBOOK = False` at the top of
+`scripts/build_blacklight.py` and rebuild. That swaps in the in-memory notebook, and the
+same assertion then requires the page to contain no web storage at all, like the atlas.
+Nothing else changes; then delete this section's proposal and the pending line in §9.
+**If the answer is yes:** replace the two "pending" notes (here and §9) with the date.
+
+### 17.3 Fonts - vendored and inlined, no CDN
+
+The page was first written against Google Fonts' stylesheet. §9 forbids a CDN, so the six
+faces it uses are vendored in `scripts/vendor/fonts/` and inlined as `data:` URIs by step
+6, the same pattern as `vendor/d3.v7.min.js`:
+
+| family | faces | file |
+|---|---|---|
+| Spectral | 500, 400 italic, 500 italic | three files, ~15 KB each |
+| Schibsted Grotesk | 400 and 600 | one variable file, 47 KB |
+| DM Mono | 400, 500 | two files, ~9 KB each |
+
+These are the **latin subset** files Google Fonts serves, fetched 2026-11-16: 108 KB on
+disk, about 144 KB once base64 encoded, which is why the page is ~350 KB rather than
+~210 KB. All three families are under the SIL Open Font License; the licence texts sit
+beside the files as `OFL-*.txt` and must stay there, since the licence requires it for
+redistribution. A character outside the latin subset falls back to the system stack the
+CSS already names.
+
+**Graham has not confirmed this choice either.** It was the default asked for. The
+alternative is to delete `scripts/vendor/fonts/`, empty `FACES` in `build_blacklight.py`
+and let the CSS fall back to Georgia, the system sans and the system monospace: 144 KB
+lighter, no licence files, and a plainer page.
+
+### 17.4 Verification
+
+- `python3 scripts/build_blacklight.py` passes its assertions.
+- `python3 scripts/screenshot.py blacklight/index.html` loads it in a real browser. The
+  page is a single canvas, so the "rendered no marks" test in `screenshot.py` can never
+  fail on it. The page therefore exposes `window.__selfcheck()`, which returns a sentence
+  when there are no taxa, the busiest night's pool is empty, or nothing is on the sheet,
+  and `screenshot.py` fails any page whose self check returns one. Proven 2026-11-16 by
+  feeding it a copy with an empty payload and a copy whose script throws: both failed, the
+  real page passed.
+- Driven in headless Chromium at 1440x900 and 375x812 on 2026-11-16: insects land, a tap
+  opens the label with a valid observation link, the slider and both jump buttons move the
+  night, the notebook opens, persists across a reload and clears, all six font files load
+  from the page, no request leaves the page, no console errors.
+
+**Not verified:** sound (the toggle runs without error, but a headless browser has no
+audio device, so nobody has heard it from this build), a real phone as opposed to a
+phone-sized viewport, Safari and Firefox, and step 6 on a GitHub runner.
