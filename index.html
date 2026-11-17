@@ -61,6 +61,14 @@ button.ghost{
   transition:background .15s ease, border-color .15s ease, color .15s ease;
 }
 button.ghost:hover{background:var(--panel-2); color:var(--ink); border-color:var(--line-strong)}
+/* The one link out of the atlas: the Blacklight Night game, a separate page (BUILD_SPEC 17). */
+.top-actions{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+a.play{
+  font-size:13px; font-weight:500; color:var(--accent); background:var(--accent-soft);
+  border:1px solid transparent; border-radius:8px; padding:7px 13px; text-decoration:none;
+  transition:border-color .15s ease;
+}
+a.play:hover{border-color:var(--accent)}
 
 .tabs{display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:22px; flex-wrap:wrap}
 .tab{
@@ -378,7 +386,10 @@ button.ghost:hover{background:var(--panel-2); color:var(--ink); border-color:var
       <h1><span id="farmName"></span> <span class="thin">Atlas</span></h1>
       <div class="sub" id="farmSub"></div>
     </div>
-    <button class="ghost" id="themeBtn">Dark</button>
+    <div class="top-actions">
+      <a class="play" href="blacklight/index.html">Play Blacklight Night</a>
+      <button class="ghost" id="themeBtn">Dark</button>
+    </div>
   </header>
 
   <nav class="tabs" id="tabs">
