@@ -262,8 +262,11 @@ def build(persist=PERSIST_NOTEBOOK):
     else:
         assert not uses, "PERSIST_NOTEBOOK is off but the page still uses localStorage"
 
-    assert page.count("url(data:font/woff2;base64,") == len(FACES) == page.count("url("), \
-        "blacklight/index.html has a url() that is not an inlined font"
+    # Counted in the font CSS, not in the whole page: the page holds the data, and a common
+    # name with "url(" in it must not fail the build. DENY already keeps url() out of code.
+    fonts = dict(tokens)["/*__FONTS__*/"]
+    assert fonts.count("url(data:font/woff2;base64,") == len(FACES) == fonts.count("url("), \
+        "the inlined font CSS has a url() that is not an inlined font"
     assert page.startswith("<!DOCTYPE html>") and page.rstrip().endswith("</html>"), \
         "blacklight/index.html is not a complete document"
     assert '<meta charset="utf-8">' in page and 'name="viewport"' in page
