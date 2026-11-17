@@ -44,12 +44,22 @@ PERSIST_NOTEBOOK = True
 STORE_KEY = "blacklight.book"
 
 STORE_PERSIST = """let book = {}, kept = false;
-try {
-  book = JSON.parse(localStorage.getItem('%(key)s') || '{}');
-  if (!book || typeof book !== 'object' || Array.isArray(book)) book = {};
-  kept = true;
-} catch(e) { book = {}; }
-function saveBook(){ try { localStorage.setItem('%(key)s', JSON.stringify(book)); } catch(e) { kept = false; } }""" % {"key": STORE_KEY}
+function readStore(){          // the stored notebook, or null when storage is unavailable
+  let raw;
+  try { raw = localStorage.getItem('%(key)s'); kept = true; } catch(e) { kept = false; return null; }
+  // Storage works but holds something unreadable: start a fresh notebook. `kept` stays
+  // true because the next save does replace it, and the panel must say what happens.
+  try { const v = JSON.parse(raw || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  catch(e) { return {}; }
+}
+function saveBook(replace){    // replace is true only for Clear notebook
+  // Another tab may have logged since this one loaded. Fold its entries in rather than
+  // writing this tab's copy over them.
+  if (!replace) { const other = readStore() || {}; for (const k of Object.keys(other)) if (k !== '__proto__' && !Object.prototype.hasOwnProperty.call(book, k)) book[k] = other[k]; }
+  try { localStorage.setItem('%(key)s', JSON.stringify(book)); kept = true; } catch(e) { kept = false; }
+}
+book = readStore() || {};
+window.addEventListener('storage', e => { if (e.key === '%(key)s' || e.key === null) { book = readStore() || {}; bookChanged(); } });""" % {"key": STORE_KEY}
 
 STORE_MEMORY = """let book = {};
 const kept = false;
