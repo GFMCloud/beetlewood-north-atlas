@@ -574,7 +574,7 @@ function layout(){
   S = clamp(Math.sqrt(sheet.w * sheet.h) / 520, .8, 1.35);
   sprites.clear();
   paintBg(); drawHist();
-  const hint = $('hint'); hint.style.top = (sheet.y + sheet.h - 34) + 'px';
+  const hint = $('hint'); hint.style.top = (sheet.y + sheet.h - 34) + 'px'; hintShow();
   $('quiet').style.top = (sheet.y + sheet.h/2) + 'px';
 }
 
@@ -637,7 +637,7 @@ function setNight(n, prefill){
   if (prefill) { const k = Math.round(target * .65); for (let i = 0; i < k; i++) spawn(true); }
   spawnT = .4;
   $('quiet').hidden = pool.length > 0;
-  hideCard(); readout(); drawHist(); tuneSound();
+  hideCard(); hintShow(); readout(); drawHist(); tuneSound();
 }
 
 function pick(){
@@ -746,8 +746,7 @@ function log(b){
   const isNew = !book[b.t.id];
   if (isNew) { book[b.t.id] = Date.now(); saveBook(); }
   b.logged = true; b.pulse = 1; b.dwell = Math.min(b.dwell, b.age + 8 + Math.random()*8);
-  if (!firstLogDone) { firstLogDone = true; }
-  $('hint').style.opacity = 0;
+  firstLogDone = true; hintShow();
   showCard(b.t, isNew); readout();
 }
 cv.addEventListener('pointerdown', e => {
@@ -783,6 +782,9 @@ function showCard(t, isNew){
   $('card').hidden = false;
 }
 function hideCard(){ $('card').hidden = true; }
+// The hint is for a first-time visitor looking at insects. Not after a first log, not on an
+// empty night beside "A cold sheet", and not on a sheet too short to spare the room.
+function hintShow(){ $('hint').style.opacity = (firstLogDone || !pool.length || sheet.h < 190) ? 0 : 1; }
 $('closeCard').addEventListener('click', hideCard);
 
 /* ---------- readout, slider, histogram ---------- */
@@ -792,7 +794,7 @@ function readout(){
   $('date').textContent = d + ' ' + MONTHS[m-1];
   const got = pool.reduce((k, p) => k + (book[p.t.id] ? 1 : 0), 0);
   $('stat').innerHTML = pool.length
-    ? '<b>' + fmt(activity) + '</b> farm records within a week of this night. You have logged <b>' + got + '</b> of its <b>' + fmt(pool.length) + '</b> taxa.'
+    ? '<b>' + fmt(activity) + '</b> farm record' + (activity === 1 ? '' : 's') + ' within a week of this night. You have logged <b>' + got + '</b> of its <b>' + fmt(pool.length) + '</b> ' + (pool.length === 1 ? 'taxon' : 'taxa') + '.'
     : 'No farm records within a week of this night.';
   $('nbCount').textContent = fmt(loggedIds().length);
   $('doy').value = shown;
@@ -886,7 +888,6 @@ $('sound').addEventListener('click', () => {
   $('tonight').textContent = 'Tonight, ' + d + ' ' + MONTHS[m-1].slice(0,3);
   layout();
   setNight(BUSIEST, true);
-  if (firstLogDone) $('hint').style.opacity = 0;
   let rs = 0; const relayout = () => { clearTimeout(rs); rs = setTimeout(layout, 120); };
   window.addEventListener('resize', relayout);
   // The bars change height without a window resize: a font arrives, the notebook count
@@ -899,7 +900,7 @@ window.__blacklight = {bugs, get night(){ return night; }, get pool(){ return po
 /* scripts/screenshot.py calls this. The page is one canvas, so counting marks cannot tell
    a working sheet from an empty one; a returned string fails the weekly refresh. */
 window.__selfcheck = () => !TAXA.length ? 'no taxa in the payload'
-  : !pool.length ? 'the busiest night has no taxa in its pool'
+  : !pool.length ? 'night ' + night + ' has no taxa in its pool'
   : !bugs.length ? 'no insects on the sheet' : null;
 })();
 </script>
