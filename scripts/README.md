@@ -93,8 +93,9 @@ and, importantly, which population it was measured on.
 **6. `build_blacklight.py`** - builds `blacklight/index.html`, the Blacklight Night game: a
 second page beside the atlas, linked from its header (BUILD_SPEC §17). It reads
 `farm_data.json` and `taxonomy.json`, keeps Insecta and Arachnida, and ships one row per
-taxon - names, order, family, the dates it was logged and the id of the latest observation.
-It never reads a coordinate. `load()` and `dump()` come from `build_pages.py`.
+taxon - names, order, family, and for each time it was logged the date and the observation
+id, so a label links to the very record it prints. It never reads a coordinate. It reads
+`tree_data.json` for one number: its record count has to match the tree's. `load()` and `dump()` come from `build_pages.py`.
 
 Three things are particular to it. **The fonts are vendored** in `scripts/vendor/fonts/` and
 inlined as `data:` URIs, because the repo allows no CDN; the `OFL-*.txt` licences beside
@@ -102,8 +103,10 @@ them have to stay. **The notebook store is one constant**, `PERSIST_NOTEBOOK`: `
 the visitor's notebook in `localStorage` under the key `blacklight.book`, which is a rule
 exception **pending Graham's OK**; `False` ships an in-memory notebook and the build then
 asserts the page has no web storage at all. **Its assertions are its own** - records
-reconcile, payload fields are whitelisted, no external request, no other storage - and it
+reconcile with the tree, dates are real days, payload fields are whitelisted, and a deny
+list keeps external requests, other storage and coordinates out of the page's code - and it
 leaves the `build_pages.py` assertions alone, so the atlas pages are held to the old rule.
+The deny list catches a careless edit; it is not a proof (BUILD_SPEC §17.1).
 
 ## The one non-obvious rule
 

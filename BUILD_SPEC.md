@@ -139,7 +139,7 @@ data/              farm_data.json, taxonomy.json, interest.json, tree_data.json,
                    gitignored and kept outside the repo. See §11.
 explore/           explorer-2pane.html, sunburst-zoom.html  (GENERATED)
                    still shipped as standalone single-view pages
-blacklight/        index.html - the Blacklight Night game  (GENERATED, ~350 KB), §17
+blacklight/        index.html - the Blacklight Night game  (GENERATED, ~375 KB), §17
 shots/             screenshot.py output - gitignored, not part of the product
 wireframe/         index.html - prototype, superseded by the assembled app
 archive/           explorations.html - radial tree + brain map, not in the product
@@ -156,7 +156,7 @@ archive/           explorations.html - radial tree + brain map, not in the produ
 | 4 | `fetch_gap_pool.py` | iNat API -> `data/gap_pool.json` | yes |
 | 4b | `fetch_county.py` | iNat API -> `data/county.json` | yes |
 | 5 | `build_pages.py` | all five JSONs + D3 -> `explore/*.html` **and `index.html`** | no |
-| 6 | `build_blacklight.py` | farm_data + taxonomy + vendored fonts -> `blacklight/index.html` | no |
+| 6 | `build_blacklight.py` | farm_data + taxonomy + tree_data (to reconcile) + vendored fonts -> `blacklight/index.html` | no |
 
 Run in that order. Conventions the pipeline enforces and you must keep:
 
@@ -171,11 +171,13 @@ Run in that order. Conventions the pipeline enforces and you must keep:
   equals `meta.total_obs`.
 - `build_pages.py` asserts no external `<script src>`, no web storage, and no unfilled
   placeholder survive inlining, **before** writing the file.
-- `build_blacklight.py` asserts, **before** writing: the records in its payload reconcile
-  with the insect and arachnid observations it read, the payload carries only the fields
-  §17.1 lists, no coordinate field, no external script, stylesheet, font or image, no URL
-  other than the iNaturalist observation link, and no web storage beyond the one key §17.2
-  allows. It does **not** relax the `build_pages.py` assertion; the atlas pages still ship
+- `build_blacklight.py` asserts, **before** writing: the records in its payload equal the
+  insect and arachnid observations in `farm_data.json` and the same count in
+  `tree_data.json`, every date is a real day, the payload carries only the fields §17.1
+  lists, and the page's code names no coordinate, loads no external script, stylesheet,
+  font or image, links nowhere but the atlas and iNaturalist observations, and uses no web
+  storage beyond the one key §17.2 allows. The page-code checks are a deny list, not a
+  proof - §17.1. It does **not** relax the `build_pages.py` assertion; the atlas pages still ship
   with no web storage at all.
 - Templates carry `/*__DATA__*/`, `/*__TREE__*/`, `/*__ATLAS__*/` and `/*__D3__*/`
   placeholders; each template uses whichever it needs. `tpl_blacklight.html` carries its own
@@ -604,7 +606,7 @@ If something proposes adding a connector or an API key for iNaturalist, it has n
   reported.
 - `python3 scripts/build_pages.py` - offline safety assertions pass.
 - `python3 scripts/build_blacklight.py` - its assertions pass and it prints
-  `records reconcile`.
+  `records reconcile with tree_data.json`.
 - `python3 scripts/screenshot.py --tabs index.html explore/*.html blacklight/index.html` -
   shoots each page and, with `--tabs`, every `[data-tab]` on it. A page that defines
   `window.__selfcheck` is also asked whether it works; the game page is one canvas, so a
@@ -812,32 +814,68 @@ It is linked from the atlas header and changes nothing about the atlas itself.
 
 `build_blacklight.py` (step 6, offline) reads `farm_data.json` and `taxonomy.json`, keeps
 the observations whose iconic group is Insecta or Arachnida, and composes a payload the
-same way step 5 does - aggregates, not a dump.
+same way step 5 does - aggregates, not a dump. It also reads `tree_data.json`, for one
+number to reconcile against.
 
 ```
 meta      generated, farm, years[min, max]
 orders[]  families[]          name tables, sorted
-taxa[]    i  taxon id          o  index into orders     d  dates logged, YYYYMMDD ints
-          s  scientific name   f  index into families   u  id of his latest observation
+taxa[]    i  taxon id          o  index into orders     d[]  dates logged, YYYYMMDD ints
+          s  scientific name   f  index into families   u[]  observation id for each date
           c  common name       r  rank, "" for species
 ```
 
-At the 2026-10-25 snapshot: **1,245 taxa, 2,875 records, 19 orders, 191 families**, dated
-like every other count here. The invariant is that the records in the payload equal the
-Insecta and Arachnida observations read, which the script asserts.
+`d` and `u` pair up, one entry per record. The label prints the record nearest the chosen
+night and its link opens that same observation; an earlier draft carried only the latest
+observation id per taxon, so the date on a label and the page behind its link could
+disagree. One id per record costs 18.9 KB.
 
-Things that are true by construction and asserted on every build:
+At the 2026-11-15 snapshot: **1,248 taxa, 2,880 records, 19 orders, 191 families**, dated
+like every other count here and stale after the next refresh. The invariant is that the
+records in the payload equal the Insecta and Arachnida observations in `farm_data.json`
+**and** the Insecta + Arachnida count at the top of `tree_data.json`, a number step 3
+produces and asserts on its own. Comparing against the tree is what makes the check able to
+fail; the first version compared one loop with itself.
+
+**What a visitor sees is a weighted draw, and the weight is not proportional.** A taxon is
+in the night's pool if it has a record within 7 days of the date in any year, and it is
+picked with weight `sqrt(records in that window)`. A taxon logged 16 times lands about 4
+times as often as one logged once, not 16 times. Say "more often" in any text about it,
+never "in proportion"; the notebook panel says "Common ones turn up more often".
+
+What the build asserts, and how far each assertion goes:
 
 - **No coordinates, not even the farm centre.** The script never reads `meta.lat` or
-  `meta.lng`, and the per-taxon whitelist above has no place to put one.
+  `meta.lng`, the payload's fields are whitelisted, and the page's code may not contain
+  the words `lat`, `lng`, `lon`, `latitude`, `longitude`, `coords` or `geolocation`.
 - **Nothing is fetched.** No script, stylesheet, font or image is loaded from anywhere; the
   only URL in the page is the prefix of the observation link on a label. It does not
-  hotlink taxon photos, so it adds nothing to the media bandwidth §15 worries about.
+  hotlink taxon photos, so it adds nothing to the media bandwidth §15 worries about. This
+  is enforced by a case-insensitive **deny list** (`DENY` in the script: script `src`, the
+  elements that load or send, CSS `@import` and `url()`, `fetch` and its relatives) plus an
+  allow list for `href` values and URLs. It catches a careless edit. It is not a proof:
+  code written to get round it, such as `window['fe' + 'tch']`, would pass.
+- **The checks read the page's code, not its data.** The payload is inert JSON that the
+  page only ever writes as text, so a common name containing `http://` does not fail the
+  weekly refresh. The JSON block is written with no `<` in it at all.
+- **Dates are real calendar days and no observation appears twice.** A date the browser
+  cannot place would otherwise drop a record from every night without a word.
 - **The drawings are not likenesses.** Each insect is generated in the browser from its
   family and name. The notebook panel says so, and says that the records do not show which
-  insects came to a light. Do not reword the page to imply either.
-- **Sorted output.** Taxa sort on `(name, id)` and the name tables alphabetically, so the
-  file depends on the records and not on the order the API returned them (§12).
+  insects came to a light. Do not reword the page to imply either. (Not an assertion; a
+  rule for whoever edits the text.)
+- **Sorted output.** Taxa sort on `(name, id)`, each taxon's records on `(date, observation
+  id)` and the name tables alphabetically, so the file depends on the records and not on
+  the order the API returned them (§12).
+
+**The game has 365 nights.** 29 February is folded into the 28th, so on a leap day the
+button reads "Tonight, 28 Feb". That is the night the sheet shows.
+
+**A failure in step 6 stops the whole weekly commit, atlas included.** That is the
+workflow's existing rule - nothing is committed unless every step and the render check
+pass - applied to one more step. The cost is that a fault in the game page can hold back
+an atlas refresh until someone looks; the failure is loud, and the site stays on the last
+good data.
 
 Links between the two pages are relative and name the file (`blacklight/index.html`,
 `../index.html`), so they work from a double click, on GitHub Pages under its repo path
@@ -853,17 +891,25 @@ The proposal: `blacklight/index.html`, and only that page, may use `localStorage
 single key `blacklight.book` to keep the visitor's notebook across visits.
 
 - **Why it is worth an exception here and was not for dark mode.** Losing a theme toggle
-  costs one click. The notebook is the game's progress - 1,245 taxa to find over many
+  costs one click. The notebook is the game's progress - about 1,250 taxa to find over many
   visits - and without storage every reload starts from zero.
 - **What is stored:** taxon ids the visitor tapped and when. Nothing about Roy's records
   beyond what the page already ships, nothing that identifies the visitor, and it never
   leaves the browser. The notebook panel says this in plain words and has a Clear button.
 - **It degrades, it does not break.** Reads and writes are in try/catch. With storage
   blocked the game runs with a notebook that lasts until the page closes, and the panel
-  says that instead. Verified in a browser with `localStorage` made to throw.
+  says that instead. Verified in a browser with `localStorage` made to throw. If storage
+  works but holds something unreadable, the page starts a fresh notebook and says it is
+  saved, because the next tap does save it.
+- **Two tabs share one notebook.** Each save folds in what is already stored instead of
+  writing its own copy over it, and a `storage` event keeps an open tab in step with the
+  other. Clear notebook is the one write that replaces.
+- **Ids that leave the payload stay stored but are not counted.** When Roy refines a
+  genus-level record its taxon id changes at the next refresh. The button and the panel
+  both count only ids the page still has.
 - **It is confined by an assertion, not by intent.** `build_blacklight.py` fails the build
-  if the page mentions `sessionStorage`, `indexedDB` or `document.cookie`, or uses
-  `localStorage` anywhere except to get and set that one key. `build_pages.py` is
+  if the page's code mentions `sessionStorage`, `indexedDB`, `cookieStore`, `caches` or
+  `document.cookie`, or uses `localStorage` anywhere except to get and set that one key. `build_pages.py` is
   untouched, so the atlas and both `explore/` pages still ship with none.
 
 **If the answer is no:** set `PERSIST_NOTEBOOK = False` at the top of
@@ -885,10 +931,12 @@ faces it uses are vendored in `scripts/vendor/fonts/` and inlined as `data:` URI
 | DM Mono | 400, 500 | two files, ~9 KB each |
 
 These are the **latin subset** files Google Fonts serves, fetched 2026-11-16: 108 KB on
-disk, about 144 KB once base64 encoded, which is why the page is ~350 KB rather than
-~210 KB. All three families are under the SIL Open Font License; the licence texts sit
+disk, about 144 KB once base64 encoded, which is why the page is ~375 KB rather than
+~235 KB. All three families are under the SIL Open Font License; the licence texts sit
 beside the files as `OFL-*.txt` and must stay there, since the licence requires it for
-redistribution. A character outside the latin subset falls back to the system stack the
+redistribution. The page embeds the fonts but cannot hold the licence texts, so step 6
+writes a comment into it naming the three copyright holders, the licence and where its
+text is. A character outside the latin subset falls back to the system stack the
 CSS already names.
 
 **Graham has not confirmed this choice either.** It was the default asked for. The
@@ -898,19 +946,38 @@ lighter, no licence files, and a plainer page.
 
 ### 17.4 Verification
 
-- `python3 scripts/build_blacklight.py` passes its assertions.
+- `python3 scripts/build_blacklight.py` passes its assertions. Each one was shown to fire
+  on 2026-11-16 by feeding the script 26 broken templates and data sets (uppercase and
+  attribute-order variants of an external script, `<img>`, `URL(`, `fetch`, a second
+  storage key, a stray link, a coordinate, a duplicate record, an impossible date, a tree
+  that disagrees); all 26 failed, and a common name stuffed with `http://`, `</script>`
+  and `<!--<script>` built and stayed inert.
 - `python3 scripts/screenshot.py blacklight/index.html` loads it in a real browser. The
   page is a single canvas, so the "rendered no marks" test in `screenshot.py` can never
   fail on it. The page therefore exposes `window.__selfcheck()`, which returns a sentence
-  when there are no taxa, the busiest night's pool is empty, or nothing is on the sheet,
-  and `screenshot.py` fails any page whose self check returns one. Proven 2026-11-16 by
+  when there are no taxa, the night's pool is empty, or nothing is on the sheet, and
+  `screenshot.py` fails any page whose self check returns one. Proven 2026-11-16 by
   feeding it a copy with an empty payload and a copy whose script throws: both failed, the
   real page passed.
 - Driven in headless Chromium at 1440x900 and 375x812 on 2026-11-16: insects land, a tap
   opens the label with a valid observation link, the slider and both jump buttons move the
   night, the notebook opens, persists across a reload and clears, all six font files load
   from the page, no request leaves the page, no console errors.
+- Two independent reviews on 2026-11-16 found defects that were each reproduced, fixed and
+  re-checked: the notebook count against stale ids, a tap during a slider move, the label
+  link, the storage message, two tabs overwriting each other, the label card covering
+  controls at 375x812, 320x568 and 812x375, keyboard focus in the notebook, and the
+  assertions above.
 
 **Not verified:** sound (the toggle runs without error, but a headless browser has no
 audio device, so nobody has heard it from this build), a real phone as opposed to a
-phone-sized viewport, Safari and Firefox, and step 6 on a GitHub runner.
+phone-sized viewport - including the safe-area padding, which only a notched phone shows -
+Safari and Firefox, a screen reader, and step 6 on a GitHub runner.
+
+**Known and left alone:** at 400% zoom on a very small window (320x256) the canvas is
+taller than its box and most insects cannot be tapped. On a phone held sideways the sheet
+is small and a long label scrolls inside its card.
+
+**For whoever checks a deploy:** the live site answers an unknown path with HTTP 200 and
+the atlas, so a 200 from `/blacklight/` proves nothing. Check the page title, which is
+"Blacklight Night · Beetlewood Farms North".

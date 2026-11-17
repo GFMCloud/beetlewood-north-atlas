@@ -19,12 +19,12 @@ Read it before changing anything.
 
 - `index.html` - **the atlas.** Six tabs, self contained, ~1.1 MB, opens by double click.
   Generated - edit `scripts/templates/tpl_atlas.html`, never this.
-- `blacklight/index.html` - **Blacklight Night**, the game. Self contained, ~350 KB, fonts
+- `blacklight/index.html` - **Blacklight Night**, the game. Self contained, ~375 KB, fonts
   inlined. Generated - edit `scripts/templates/tpl_blacklight.html`, never this. Built on a
   branch 2026-11-16 and **not yet deployed**; its use of `localStorage` for the notebook is a
   rule exception still pending Graham's OK. BUILD_SPEC §17.
-- `scripts/` - 6 step pipeline, working, plus step 6 for the game. Offline steps run in under
-  a second.
+- `scripts/` - the pipeline, steps 0 to 6, working. Step 6 builds the game. Offline steps run
+  in under a second.
 - `explore/explorer-2pane.html`, `explore/sunburst-zoom.html` - the two taxonomy views as
   standalone pages. The atlas ports both into its Tree of Life tab; these are still generated
   because a single view is sometimes the thing you want.

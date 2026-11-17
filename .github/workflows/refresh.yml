@@ -96,9 +96,11 @@ jobs:
       - name: Step 5 - build pages (offline-safety assertions)
         run: python3 scripts/build_pages.py
 
-      # The game page beside the atlas. Offline, reads farm_data.json and taxonomy.json
-      # only, and carries its own assertions: records reconcile, no coordinates, no
-      # external requests, web storage limited to the one key BUILD_SPEC section 17 allows.
+      # The game page beside the atlas. Offline. Reads farm_data.json and taxonomy.json,
+      # and tree_data.json to reconcile its record count, so it runs after step 3. Its own
+      # assertions: records reconcile, no coordinates, no external requests, web storage
+      # limited to the one key BUILD_SPEC section 17 allows. Like every step here, a
+      # failure stops the commit, atlas included.
       - name: Step 6 - build Blacklight Night (offline-safety assertions)
         run: python3 scripts/build_blacklight.py
 
