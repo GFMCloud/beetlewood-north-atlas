@@ -139,7 +139,7 @@ data/              farm_data.json, taxonomy.json, interest.json, tree_data.json,
                    gitignored and kept outside the repo. See §11.
 explore/           explorer-2pane.html, sunburst-zoom.html  (GENERATED)
                    still shipped as standalone single-view pages
-blacklight/        index.html - the Blacklight Night game  (GENERATED, ~375 KB), §17
+blacklight/        index.html - the Blacklight Night game  (GENERATED, ~380 KB), §17
 shots/             screenshot.py output - gitignored, not part of the product
 wireframe/         index.html - prototype, superseded by the assembled app
 archive/           explorations.html - radial tree + brain map, not in the product
@@ -893,8 +893,8 @@ single key `blacklight.book` to keep the visitor's notebook across visits.
 - **Why it is worth an exception here and was not for dark mode.** Losing a theme toggle
   costs one click. The notebook is the game's progress - about 1,250 taxa to find over many
   visits - and without storage every reload starts from zero.
-- **What is stored:** taxon ids the visitor tapped and when, and the time of the last
-  Clear notebook. Nothing about Roy's records beyond what the page already ships, nothing
+- **What is stored:** taxon ids the visitor tapped, each with a stamp, and the stamp of
+  the last Clear notebook. Nothing about Roy's records beyond what the page already ships, nothing
   that identifies the visitor, and it never leaves the browser. The notebook panel says
   this in plain words and has a Clear button.
 - **It degrades, it does not break.** Reads and writes are in try/catch. With storage
@@ -904,9 +904,13 @@ single key `blacklight.book` to keep the visitor's notebook across visits.
   saved, because the next tap does save it.
 - **Two tabs share one notebook.** Each save merges this tab's copy with the stored one
   instead of writing over it, and a `storage` event keeps an open tab in step with the
-  other. Clear notebook writes its time as `_cleared`, and a merge keeps only entries
-  logged after the latest clear either copy knows of - so a tab that never heard about a
+  other. Clear notebook writes a stamp as `_cleared`, and a merge keeps only entries
+  stamped after the latest clear either copy knows of - so a tab that never heard about a
   clear cannot bring the erased entries back with its next save.
+- **The stamps are a logical clock, not the wall clock.** They start from `Date.now()`,
+  but a new entry is always stamped above everything the notebook holds and a clear at or
+  above every entry. A device clock that jumps back after a Clear therefore cannot make a
+  new entry look older than the clear and get dropped, which the first version did.
 - **Ids that leave the payload stay stored but are not counted.** When Roy refines a
   genus-level record its taxon id changes at the next refresh. The button and the panel
   both count only ids the page still has.
@@ -934,8 +938,8 @@ faces it uses are vendored in `scripts/vendor/fonts/` and inlined as `data:` URI
 | DM Mono | 400, 500 | two files, ~9 KB each |
 
 These are the **latin subset** files Google Fonts serves, fetched 2026-11-16: 108 KB on
-disk, about 144 KB once base64 encoded, which is why the page is ~375 KB rather than
-~235 KB. All three families are under the SIL Open Font License; the licence texts sit
+disk, about 144 KB once base64 encoded, which is why the page is ~380 KB rather than
+~240 KB. All three families are under the SIL Open Font License; the licence texts sit
 beside the files as `OFL-*.txt` and must stay there, since the licence requires it for
 redistribution. The page embeds the fonts but cannot hold the licence texts, so step 6
 writes a comment into it naming the three copyright holders, the licence and where its
@@ -979,15 +983,30 @@ audio device, so nobody has heard it from this build), a real phone as opposed t
 phone-sized viewport - including the safe-area padding, which only a notched phone shows -
 Safari and Firefox, a screen reader, and step 6 on a GitHub runner.
 
-**The label card on small screens.** The card never covers a control. Its close button
-and its link sit in a frame that does not scroll, and when the full label would not fit or
-would hide more than 60% of the sheet it drops the month strip and the count. Measured on
-2026-11-16 with a label open: 41% of the sheet still visible at 375x812, 36% at 390x664,
-46% at 667x375, 63% at 812x375.
+**What the label shows, and where.** Every label has the name, the scientific name or
+rank, order and family, the printed specimen label, the months seen, the record count and
+the link. Months seen and record count are required at phone width too.
+
+- The card never covers a control. Its close button and name sit in a head and its link
+  in a foot, and neither scrolls; only the body between them can.
+- On a screen where the full label would not fit, or would hide more than 60% of the
+  sheet, the card opens **brief**: the months and the count are folded away and a **More**
+  button appears in the foot. More unfolds them inside the card, whose body then scrolls
+  to them; Less folds them again. It works by tap and by keyboard, carries
+  `aria-expanded`, and every new label starts folded. A resize keeps the visitor's choice.
+- Checked 2026-11-16 on six labels each at 320x568, 360x640, 360x800, 375x667, 375x812,
+  390x844, 568x320, 667x375, 812x375 and 1440x900: months and count can be seen on every
+  label, and the close button, name and link stay on screen. Which labels open brief
+  depends on the screen and the label: nearly all of them on the smaller phones and on any
+  phone held sideways, only the taller ones (two flags, a two-line name) at 375x812 and
+  390x844, none at 1440x900.
+- With a label open, the least of the sheet left visible across eight labels was 60% at
+  375x812, 35% at 390x664, 46% at 667x375 and 63% at 812x375.
 
 **Known and left alone:** at 320x568 the two bars take 309 of the 568 px, and a label
 with a two-line name covers nearly all of what is left of the sheet; it closes with the
-button or a tap beside it. At 400% zoom on a very small window (320x256) the canvas is
+button or a tap beside it. At 568x320 the body of the card is about 65 px tall, so the
+printed label scrolls inside it. At 400% zoom on a very small window (320x256) the canvas is
 taller than its box and most insects cannot be tapped.
 
 **For whoever checks a deploy:** the live site answers an unknown path with HTTP 200 and
