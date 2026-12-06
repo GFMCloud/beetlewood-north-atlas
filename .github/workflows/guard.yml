@@ -47,17 +47,23 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
           listed=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' | grep -c . || true)
-          count=$(gh api "repos/$REPO/pulls/$PR" --jq '.changed_files')
+          read -r count head_now < <(gh api "repos/$REPO/pulls/$PR" --jq '"\(.changed_files) \(.head.sha)"')
+          if [ "$head_now" != "$HEAD_SHA" ]; then
+            echo "The PR moved to $head_now while this run checked $HEAD_SHA; failing (the run for the new head decides)."
+            exit 1
+          fi
           if [ "$listed" -lt "$count" ]; then
             echo "The PR changes $count files but only $listed are listed; failing closed."
             exit 1
           fi
-          if ! printf '%s\n' "$files" | grep -q '^\.github/'; then
+          # A here-string, not a pipe: under pipefail, grep -q closing early can kill printf with
+          # SIGPIPE, and "!" would turn that into a pass.
+          if ! grep -q '^\.github/' <<<"$files"; then
             echo "No .github/ changes."
             exit 0
           fi
           echo "This PR changes .github/ (old paths of renames included):"
-          printf '%s\n' "$files" | grep '^\.github/'
+          grep '^\.github/' <<<"$files"
           if [ -z "$REVIEWER_WORKFLOW" ]; then
             echo "This repo has no reviewer, so .github/ changes go to Graham."
             exit 1
