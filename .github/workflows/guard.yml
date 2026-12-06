@@ -4,9 +4,12 @@ name: Guard
 # check runs the PR's own copy of its workflow, so a PR could edit a check to always pass. This
 # guard runs on pull_request_target: GitHub runs the copy on the default branch, which the PR
 # can't change. It never checks out or runs PR code; it reads only the PR's changed-file list.
-# It fails when any path under .github/ changed, unless the repo's reviewer check (REVIEWER_CHECK,
-# empty where the repo has none) passed on the PR's head commit. Where it fails, the PR goes to
-# Graham; rerun this check after the reviewer passes.
+# It fails when any path under .github/ changed (a rename counts by its old path too), unless the
+# repo's reviewer workflow (REVIEWER_WORKFLOW, a file name in .github/workflows/; empty where the
+# repo has none) passed on the PR's head commit in a pull_request_target run. Only such a run
+# counts: it always uses the default branch's copy of the reviewer, so a job the PR adds under
+# the same name can't stand in for it. Where it fails, the PR goes to Graham; rerun this check
+# after the reviewer passes.
 
 on:
   pull_request_target:
@@ -15,10 +18,10 @@ on:
 permissions:
   contents: read
   pull-requests: read
-  checks: read
+  actions: read
 
 env:
-  REVIEWER_CHECK: ""
+  REVIEWER_WORKFLOW: ""
 
 jobs:
   guard:
@@ -34,9 +37,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          listed=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' | grep -c . || true)
           count=$(gh api "repos/$REPO/pulls/$PR" --jq '.changed_files')
-          listed=$(printf '%s\n' "$files" | grep -c . || true)
           if [ "$listed" -lt "$count" ]; then
             echo "The PR changes $count files but only $listed are listed; failing closed."
             exit 1
@@ -45,24 +48,24 @@ jobs:
             echo "No .github/ changes."
             exit 0
           fi
-          echo "This PR changes .github/:"
+          echo "This PR changes .github/ (old paths of renames included):"
           printf '%s\n' "$files" | grep '^\.github/'
-          if [ -z "$REVIEWER_CHECK" ]; then
-            echo "This repo has no reviewer check, so .github/ changes go to Graham."
+          if [ -z "$REVIEWER_WORKFLOW" ]; then
+            echo "This repo has no reviewer, so .github/ changes go to Graham."
             exit 1
           fi
           for i in $(seq 1 70); do
-            c=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?check_name=$REVIEWER_CHECK" \
-                --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.completed_at) | last | .conclusion // ""')
-            if [ "$c" = "success" ]; then
-              echo "$REVIEWER_CHECK passed on $HEAD_SHA."
-              exit 0
-            fi
-            if [ -n "$c" ] && [ "$c" != "null" ]; then
-              echo "$REVIEWER_CHECK concluded '$c' on $HEAD_SHA; .github/ change refused."
-              exit 1
-            fi
+            run=$(gh api "repos/$REPO/actions/workflows/$REVIEWER_WORKFLOW/runs?head_sha=$HEAD_SHA&event=pull_request_target&per_page=20" \
+                  --jq '.workflow_runs | sort_by(.run_number, .run_attempt) | last | if . == null then "none" else .status + " " + (.conclusion // "") end')
+            case "$run" in
+              "completed success")
+                echo "$REVIEWER_WORKFLOW passed on $HEAD_SHA."
+                exit 0 ;;
+              completed*)
+                echo "$REVIEWER_WORKFLOW concluded '${run#completed }' on $HEAD_SHA; .github/ change refused."
+                exit 1 ;;
+            esac
             sleep 30
           done
-          echo "$REVIEWER_CHECK did not finish on $HEAD_SHA in 35 minutes."
+          echo "$REVIEWER_WORKFLOW did not finish on $HEAD_SHA in 35 minutes (last state: $run)."
           exit 1
