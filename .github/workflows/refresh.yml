@@ -9,8 +9,12 @@
 # rebuilt page throws in a real browser, nothing is committed and the site stays on the last
 # good data. A cron that fails loudly beats one that quietly publishes a broken atlas.
 #
-# No credentials. The iNat API is public read (BUILD_SPEC section 13). The only token here is
-# the automatic GITHUB_TOKEN, used to push the refreshed data back.
+# One credential, and it is not for iNat: the API is public read (BUILD_SPEC section 13).
+# REFRESH_DEPLOY_KEY is the private half of a write deploy key, used only to push the refresh
+# commit to master. The agent-permissions-main ruleset requires a pull request for master and
+# lets that deploy key bypass it; GitHub refuses GitHub Actions itself as a ruleset bypass
+# actor, so the automatic GITHUB_TOKEN push was rejected (6 Dec 2026). If the secret is
+# missing, checkout falls back to GITHUB_TOKEN and the push fails loudly at the commit step.
 name: Weekly refresh
 
 # Quoted deliberately. Unquoted `on:` is the YAML 1.1 boolean-true gotcha, so ruby and
@@ -46,6 +50,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ssh-key: ${{ secrets.REFRESH_DEPLOY_KEY }}
 
       # The pipeline is stdlib-only by design (BUILD_SPEC section 13) - no pip, no
       # requirements.txt, no venv. Do not add a dependency to it without reading that section.
