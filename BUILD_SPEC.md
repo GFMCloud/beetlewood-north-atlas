@@ -211,7 +211,8 @@ Run in that order. Conventions the pipeline enforces and you must keep:
   at 3,284 observations (2026-12-10).
 - `python3 scripts/build_pages.py --gap-top 30` prints the ranked gap list and writes
   nothing. Use it to re-check the ranking after any change to §6 or §7.
-- Every network script takes `--check`: one tiny request that prints the response shape.
+- `fetch_observations.py`, `fetch_gap_pool.py` and `fetch_county.py` take `--check`
+  (`fetch_taxonomy.py` does not): one tiny request that prints the response shape.
   Use it before committing to a full pull.
 
 ## 6. Interest scoring - one formula, three ranks

@@ -21,7 +21,8 @@ needs the API. `inat.py` is a shared helper, not a step.
 property, `NEARBY_RADIUS_KM = 15` is the gap pool's "around here". Pulling the farm at 15 km
 returns 1,747 observations instead of 1,393.
 
-All four network scripts take `--check`: one tiny request that prints the response shape. Run it
+`fetch_observations.py`, `fetch_gap_pool.py` and `fetch_county.py` take `--check`
+(`fetch_taxonomy.py` does not): one tiny request that prints the response shape. Run it
 before a full pull - it is the cheapest way to catch a changed endpoint.
 
 ## Why each step exists
