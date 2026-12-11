@@ -112,9 +112,9 @@ invariant is that the totals reconcile, which `build_tree.py` asserts. His full 
 
 5. **Blacklight Night - DEPLOYED** (on `master` since 2026-11-16). A second page beside
    the atlas at `blacklight/index.html`: a game over the same records, linked from the atlas
-   header. Built by step 6 and refreshed by the same weekly job. §17 has the design. Two of
-   its choices still have no recorded decision from Graham: the `localStorage` exception in
-   §17.2 and the vendored fonts in §17.3.
+   header. Built by step 6 and refreshed by the same weekly job. §17 has the design. Graham
+   approved its two open choices on 2026-12-11: the `localStorage` exception in §17.2 and the
+   vendored fonts in §17.3.
 
 **The output is `index.html`, not `atlas.html`.** Pages in deploy-from-a-branch mode serves
 the repo root, so the file has to be `index.html` for Roy to get a bare URL rather than one
@@ -398,9 +398,9 @@ JSONs (§5) and the tree is inlined once.
   placeholder. Keep that fallback; do not claim the pages are fully offline without it.
 - **No web storage means the dark mode toggle cannot persist** across loads. That is a
   deliberate trade, not an oversight. Roy will re-toggle each visit.
-- **One exception to "no web storage" is PROPOSED and PENDING Graham's OK:** the Blacklight
+- **One exception to "no web storage", approved by Graham 2026-12-11:** the Blacklight
   Night page keeps the visitor's notebook in `localStorage`. It applies to
-  `blacklight/index.html` only and is not settled until Graham says so - §17.2. "No CDN"
+  `blacklight/index.html` only - §17.2. "No CDN"
   has no exception: that page's fonts are vendored and inlined - §17.3.
 - **Validated palette**, class -> colour fixed. Reference `--c-<Class>` custom properties,
   never raw hex.
@@ -920,13 +920,13 @@ Links between the two pages are relative and name the file (`blacklight/index.ht
 `../index.html`), so they work from a double click, on GitHub Pages under its repo path
 and at a domain root alike.
 
-### 17.2 Web storage - PROPOSED EXCEPTION, PENDING GRAHAM'S OK
+### 17.2 Web storage - EXCEPTION APPROVED 2026-12-11
 
-**This is not a decision yet.** §9 says "no web storage" and `build_pages.py` asserts it.
-Only Graham can change that rule, and he has not answered. Until he does, treat this
-section as a proposal that happens to be the current build.
+**Graham approved this exception on 2026-12-11.** §9 says "no web storage" and `build_pages.py`
+asserts it for the atlas pages; only Graham can change that rule, and this is the one place
+he has.
 
-The proposal: `blacklight/index.html`, and only that page, may use `localStorage` under the
+The exception: `blacklight/index.html`, and only that page, may use `localStorage` under the
 single key `blacklight.book` to keep the visitor's notebook across visits.
 
 - **Why it is worth an exception here and was not for dark mode.** Losing a theme toggle
@@ -958,11 +958,10 @@ single key `blacklight.book` to keep the visitor's notebook across visits.
   `document.cookie`, or uses `localStorage` anywhere except to get and set that one key. `build_pages.py` is
   untouched, so the atlas and both `explore/` pages still ship with none.
 
-**If the answer is no:** set `PERSIST_NOTEBOOK = False` at the top of
+**To withdraw it:** set `PERSIST_NOTEBOOK = False` at the top of
 `scripts/build_blacklight.py` and rebuild. That swaps in the in-memory notebook, and the
 same assertion then requires the page to contain no web storage at all, like the atlas.
-Nothing else changes; then delete this section's proposal and the pending line in §9.
-**If the answer is yes:** replace the two "pending" notes (here and §9) with the date.
+Nothing else changes; then update this section and the exception line in §9.
 
 ### 17.3 Fonts - vendored and inlined, no CDN
 
@@ -985,8 +984,8 @@ writes a comment into it naming the three copyright holders, the licence and whe
 text is. A character outside the latin subset falls back to the system stack the
 CSS already names.
 
-**Graham has not confirmed this choice either.** It was the default asked for. The
-alternative is to delete `scripts/vendor/fonts/`, empty `FACES` in `build_blacklight.py`
+**Graham approved this choice on 2026-12-11.** It was the default asked for. The
+alternative, if it is ever revisited, is to delete `scripts/vendor/fonts/`, empty `FACES` in `build_blacklight.py`
 and let the CSS fall back to Georgia, the system sans and the system monospace: 144 KB
 lighter, no licence files, and a plainer page.
 

@@ -103,8 +103,8 @@ Three things are particular to it. **The fonts are vendored** in `scripts/vendor
 inlined as `data:` URIs, because the repo allows no CDN; the `OFL-*.txt` licences beside
 them have to stay. **The notebook store is one constant**, `PERSIST_NOTEBOOK`: `True` keeps
 the visitor's notebook in `localStorage` under the key `blacklight.book`, which is a rule
-exception with **no recorded decision from Graham** (the page is live with it); `False` ships an in-memory notebook and the build then
-asserts the page has no web storage at all. **Its assertions are its own** - records
+exception **Graham approved on 2026-12-11**; `False` ships an in-memory notebook and the build
+then asserts the page has no web storage at all. **Its assertions are its own** - records
 reconcile with the tree, dates are real days, payload fields are whitelisted, and a deny
 list keeps external requests, other storage and coordinates out of the page's code - and it
 leaves the `build_pages.py` assertions alone, so the atlas pages are held to the old rule.

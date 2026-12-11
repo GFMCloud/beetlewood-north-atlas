@@ -27,7 +27,7 @@ he never runs anything.
 - `blacklight/index.html` - **Blacklight Night**, the game. Self contained, ~390 KB, fonts
   inlined. Generated - edit `scripts/templates/tpl_blacklight.html`, never this. Live since
   2026-11-16, linked from the atlas header. Its use of `localStorage` for the notebook is a
-  rule exception with no recorded decision from Graham yet. BUILD_SPEC §17.
+  rule exception Graham approved on 2026-12-11. BUILD_SPEC §17.
 - `scripts/` - the pipeline, steps 0 to 6, working. Step 6 builds the game. Offline steps run
   in under a second.
 - `explore/explorer-2pane.html`, `explore/sunburst-zoom.html` - the two taxonomy views as
