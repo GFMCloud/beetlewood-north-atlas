@@ -1,6 +1,7 @@
 # scripts/ - the data pipeline
 
-Five steps. Each writes into `data/`; the last generates the HTML in `explore/`.
+Eight steps, 0 to 6 with a 4b. The network and fold steps write into `data/`; steps 5 and 6
+generate the HTML (`index.html`, `explore/`, `blacklight/index.html`).
 
 ```bash
 python3 scripts/fetch_observations.py   # 0. iNat API -> data/farm_data.json    (network)
@@ -20,7 +21,8 @@ needs the API. `inat.py` is a shared helper, not a step.
 property, `NEARBY_RADIUS_KM = 15` is the gap pool's "around here". Pulling the farm at 15 km
 returns 1,747 observations instead of 1,393.
 
-Both network scripts take `--check`: one tiny request that prints the response shape. Run it
+`fetch_observations.py`, `fetch_gap_pool.py` and `fetch_county.py` take `--check`
+(`fetch_taxonomy.py` does not): one tiny request that prints the response shape. Run it
 before a full pull - it is the cheapest way to catch a changed endpoint.
 
 ## Why each step exists
@@ -60,7 +62,7 @@ already known and a batched `/taxa` lookup otherwise, cached in `taxa_cache.json
 **4b. `fetch_county.py`** - the county and statewide context behind the County Records tab:
 how many observers besides Roy have ever recorded each of his species in Lamar County, and
 how scarce it is across Georgia. The slowest network step at ~60 requests and ~3 minutes,
-almost all of it paging Georgia's 23,589 taxa.
+almost all of it paging Georgia's taxa (24,203 at 2026-12-10).
 
 Three things about it are load-bearing and easy to undo by accident, all covered in
 BUILD_SPEC §16. **Sole-observer status is decided by comparing lineages, not taxon ids** -
@@ -101,8 +103,8 @@ Three things are particular to it. **The fonts are vendored** in `scripts/vendor
 inlined as `data:` URIs, because the repo allows no CDN; the `OFL-*.txt` licences beside
 them have to stay. **The notebook store is one constant**, `PERSIST_NOTEBOOK`: `True` keeps
 the visitor's notebook in `localStorage` under the key `blacklight.book`, which is a rule
-exception **pending Graham's OK**; `False` ships an in-memory notebook and the build then
-asserts the page has no web storage at all. **Its assertions are its own** - records
+exception **Graham approved on 2026-12-11**; `False` ships an in-memory notebook and the build
+then asserts the page has no web storage at all. **Its assertions are its own** - records
 reconcile with the tree, dates are real days, payload fields are whitelisted, and a deny
 list keeps external requests, other storage and coordinates out of the page's code - and it
 leaves the `build_pages.py` assertions alone, so the atlas pages are held to the old rule.
@@ -124,8 +126,8 @@ shipping numbers that do not add up. Do not relax those assertions to make a cha
 `index.html`, `explore/explorer-2pane.html`, `explore/sunburst-zoom.html` and
 `blacklight/index.html` are **generated**.
 Edit `scripts/templates/*.html` and re-run `build_pages.py` (or `build_blacklight.py` for the
-game) - hand edits to the 376 KB /
-646 KB / 991 KB output files are overwritten. Do not open them to read the code either; the
+game) - hand edits to the output files (~390 KB to ~1.4 MB at 2026-12-10) are
+overwritten. Do not open them to read the code either; the
 templates are the same views at ~20-45 KB with no inlined data.
 
 Templates carry four placeholders and use whichever they need: `/*__DATA__*/` and
@@ -189,4 +191,5 @@ connection costs one batch rather than the whole run. Re-run and it resumes.
 ## No credentials
 
 The API is public read. There are no tokens, keys or logins anywhere in this pipeline, and
-none should ever be added.
+none should ever be added. The weekly workflow holds one secret, a deploy key used only to
+push the refresh commit past the `master` ruleset (BUILD_SPEC §13); no script reads it.

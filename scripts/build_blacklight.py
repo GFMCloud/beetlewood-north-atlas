@@ -37,7 +37,7 @@ FONTS = ROOT / "scripts" / "vendor" / "fonts"
 # What comes to a sheet. Everything else Roy logs (plants, birds, fungi) stays in the atlas.
 KEEP = ("Insecta", "Arachnida")
 
-# PENDING GRAHAM'S OK - BUILD_SPEC section 17.2. Section 9 says "no web storage" and
+# APPROVED BY GRAHAM 2026-12-11 - BUILD_SPEC section 17.2. Section 9 says "no web storage" and
 # build_pages.py asserts it for the atlas pages. This page keeps the visitor's notebook
 # in localStorage under one key so it survives a reload. True ships that. False ships a
 # notebook that lasts until the page is closed, and the build then asserts the page has
@@ -300,7 +300,7 @@ def main():
           f"{c['orders']} orders, {c['families']} families"
           + (f", {c['undated']} undated records left out" if c["undated"] else ""))
     print("records reconcile with tree_data.json; no coordinates, no external requests; notebook: "
-          + (f"localStorage key '{STORE_KEY}' (exception PENDING, BUILD_SPEC 17.2)"
+          + (f"localStorage key '{STORE_KEY}' (approved exception, BUILD_SPEC 17.2)"
              if PERSIST_NOTEBOOK else "in memory only, no web storage"))
 
 

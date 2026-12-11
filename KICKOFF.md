@@ -1,5 +1,9 @@
 # Claude Code kickoff prompt
 
+> **History, not instructions (2026-12-10).** Every step below is done: refresh automation
+> and the GitHub Pages deploy on 2026-07-31, the move to Cloudflare Pages on 2026-08-13.
+> Do not paste this prompt. For the current state read `README.md` and `BUILD_SPEC.md` §3.
+
 Paste the block below into a fresh Claude Code session opened in this repo. `CLAUDE.md` is
 auto-loaded and points at `BUILD_SPEC.md`, which is the single source of truth.
 

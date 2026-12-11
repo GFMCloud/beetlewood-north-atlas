@@ -1,8 +1,9 @@
 # Beetlewood Farms North Atlas - Build Spec
 
 **Single source of truth.** Decisions, data model, formulas, hosting, caveats. Reconciled
-2026-07-31; `HANDOFF.md` was folded in here and archived because the two files had drifted
-into contradicting each other on every locked decision.
+2026-07-31, when `HANDOFF.md` was folded in here and archived because the two files had
+drifted into contradicting each other on every locked decision. Brought current with the
+repo and its GitHub settings on 2026-12-10.
 
 ---
 
@@ -29,11 +30,11 @@ silently rather than loudly, and both are fixed above:
 (`NEARBY_RADIUS_KM`). Both live in `scripts/inat.py`. Conflating them inflates every headline
 figure on the site by 25% - see §11.
 
-Farm subset as of the **2026-07-31** refresh, which is what is committed: **1,405
-observations, 955 species, 1,939 taxa in the tree, 2023-2026, 75% research grade**, heavily
-skewed to insects (Insecta 1,102 obs; then Plantae 147, Aves 78, a long tail). The 2026-07-30
-snapshot read 1,393 / 950, five days of logging earlier. **These figures move on every
-refresh.** Treat every count in this document as a dated snapshot, not an invariant. The
+Farm subset as of the **2026-12-10** refresh: **3,284 observations, 1,551 species, 2,937
+taxa in the tree, 2023-2026, 79% research grade**, heavily skewed to insects (Insecta 2,823
+obs; then Plantae 221, Aves 112, Arachnida 58, a long tail). At the first committed refresh,
+2026-07-31, it read 1,405 observations, 955 species and 1,939 taxa; most other counts in this
+document date from then. **These figures move on every refresh.** Treat every count in this document as a dated snapshot, not an invariant. The
 invariant is that the totals reconcile, which `build_tree.py` asserts. His full account is
 8,287 observations across several countries - **do not treat the account as the farm.**
 
@@ -46,18 +47,23 @@ invariant is that the totals reconcile, which `build_tree.py` asserts. His full 
 - **Data strategy: hybrid.** Pre baked JSON committed to the repo for instant offline safe
   load, plus a weekly automated refresh. Nothing is fetched on page load.
 - **Tree of Life is one tab with an Explorer <-> Sunburst toggle.** Not two tabs.
-- **Hosting: GitHub Pages under the `gfmcloud` account, repo `beetlewood-north-atlas`,
-  Pages in "deploy from a branch" mode**, refreshed by a weekly GitHub Actions cron.
-  Branch mode is not a detail: a workflow commit made with the default `GITHUB_TOKEN` does
-  **not** trigger other workflows, so an Actions based Pages deploy would never fire and the
-  site would silently stop updating. Default URL, no custom domain.
+- **Hosting: Cloudflare Pages at `beetlewood.gfmcloud.com`, with GitHub Pages as a live
+  fallback**, both serving the committed files on `master` and refreshed by a weekly GitHub
+  Actions cron. Repo `GFMCloud/beetlewood-north-atlas`, public. Cloudflare Pages (since
+  2026-08-13) is connected to the repo with **no build command and the root as output
+  directory**; a `beetlewood` CNAME in the `gfmcloud.com` zone on AWS Route 53 points at it.
+  The site stays public and indexable: no `noindex`, no `robots.txt` block. GitHub Pages
+  (`gfmcloud.github.io/beetlewood-north-atlas/`) stays on in "deploy from a branch" mode,
+  which is not a detail: a push made with the default `GITHUB_TOKEN` does **not** trigger
+  other workflows, so an Actions based Pages deploy would never fire and the site would
+  silently stop updating. Retiring the fallback is a separate decision.
 - **Interest is one formula at three ranks** (§6). The old genus level
   `log1p(obs)+log1p(species)` metric is gone.
 - **Observations are refetched from the API every run** (§5 step 0). This is what makes the
   weekly refresh real.
 - **Farm scope is a 2 km radius, verified against the export** (§11). The 15 km figure that
   appeared in earlier drafts was the nearby-species radius, not the farm.
-- **Dropped:** the icicle view (deleted), the radial tree and force directed brain map
+- **Dropped:** the icicle view (out of the product; its two files wait in `_to_delete/`), the radial tree and force directed brain map
   (`archive/explorations.html`, kept for reference only), the old sunburst tab in the
   wireframe. No in browser "Refresh now" button in v1.
 
@@ -89,20 +95,26 @@ invariant is that the totals reconcile, which `build_tree.py` asserts. His full 
    passes - a failed run leaves the site on the last good data. Three dispatches were
    watched end to end: green in ~2m10s, all five steps plus verification, and a no-change
    run correctly printing "Nothing changed - not committing". §12 records what the live
-   runs found. **Step 4b was added 2026-08-11 and has not yet been watched on a runner**;
-   it adds ~60 requests and roughly three minutes, mostly paging Georgia.
+   runs found. Step 4b (added 2026-08-11) adds ~60 requests and roughly three minutes,
+   mostly paging Georgia; it has run on the runner in every weekly refresh since.
 
-4. **Deploy - DONE** (2026-07-31). **<https://gfmcloud.github.io/beetlewood-north-atlas/>**
+   Since 2026-12-10 the commit is pushed with a write **deploy key**, not the default
+   `GITHUB_TOKEN`, because a branch ruleset on `master` now requires pull requests. The
+   2026-12-06 run was rejected at the push for exactly that reason. §13 has the setup.
 
-   Repo `GFMCloud/beetlewood-north-atlas`, public, Pages serving `master` at `/` in
-   deploy-from-a-branch mode. Verified live: HTTP 200, 1,015,497 bytes (exactly
+4. **Deploy - DONE.** Live at **<https://beetlewood.gfmcloud.com/>** on Cloudflare Pages
+   since 2026-08-13, with **<https://gfmcloud.github.io/beetlewood-north-atlas/>** (GitHub
+   Pages, live since 2026-07-31) kept as a fallback. §2 has the hosting setup.
+
+   At the first GitHub Pages deploy, 2026-07-31: HTTP 200, 1,015,497 bytes (exactly
    `index.html`), all five tabs render, 1,939 sunburst paths, 50 gap rows, zero console
    errors.
 
-5. **Blacklight Night - BUILT, NOT YET DEPLOYED** (2026-11-16). A second page beside the
-   atlas at `blacklight/index.html`: a game over the same records, linked from the atlas
-   header. Built by step 6 and refreshed by the same weekly job. §17 has the design, and
-   §17.2 holds a rule exception that is **pending Graham's OK**.
+5. **Blacklight Night - DEPLOYED** (on `master` since 2026-11-16). A second page beside
+   the atlas at `blacklight/index.html`: a game over the same records, linked from the atlas
+   header. Built by step 6 and refreshed by the same weekly job. §17 has the design. Graham
+   approved its two open choices on 2026-12-11: the `localStorage` exception in §17.2 and the
+   vendored fonts in §17.3.
 
 **The output is `index.html`, not `atlas.html`.** Pages in deploy-from-a-branch mode serves
 the repo root, so the file has to be `index.html` for Roy to get a bare URL rather than one
@@ -111,13 +123,18 @@ with a path on the end. Earlier drafts of this spec called it `atlas.html` throu
 ## 4. Repo layout
 
 ```
-CLAUDE.md          auto-loaded pointer + hard rules
+AGENTS.md          rules for agents working in this repo
+CLAUDE.md          auto-loaded by Claude Code; imports AGENTS.md
 README.md          human orientation
 BUILD_SPEC.md      this file - the source of truth
-KICKOFF.md         the prompt to paste into Claude Code
-index.html         THE PRODUCT - the assembled atlas  (GENERATED, ~990 KB)
+KICKOFF.md         the original build prompt - every step is done, kept as history
+handoff-beetlewood-cloudflare-migration-2026-08-13.md
+                   record of the Cloudflare move - complete, kept as history
+index.html         THE PRODUCT - the assembled atlas  (GENERATED, ~1.4 MB)
 .github/workflows/
   refresh.yml      weekly cron - runs every pipeline step, verifies, then commits
+  checks.yml       required check on pull requests (agent-permissions)
+  guard.yml        required check; fails any PR that changes .github/ (agent-permissions)
 scripts/           the pipeline (see scripts/README.md)
   inat.py                shared API helpers + the farm scope constants
   fetch_observations.py  step 0  (network)
@@ -139,10 +156,11 @@ data/              farm_data.json, taxonomy.json, interest.json, tree_data.json,
                    gitignored and kept outside the repo. See §11.
 explore/           explorer-2pane.html, sunburst-zoom.html  (GENERATED)
                    still shipped as standalone single-view pages
-blacklight/        index.html - the Blacklight Night game  (GENERATED, ~380 KB), §17
+blacklight/        index.html - the Blacklight Night game  (GENERATED, ~390 KB), §17
 shots/             screenshot.py output - gitignored, not part of the product
 wireframe/         index.html - prototype, superseded by the assembled app
 archive/           explorations.html - radial tree + brain map, not in the product
+_to_delete/        icicle.html, tpl_icicle.html - the dropped icicle view, awaiting removal
 ```
 
 ## 5. The pipeline
@@ -188,11 +206,13 @@ Run in that order. Conventions the pipeline enforces and you must keep:
   ids the browser would only use to compute one boolean per pool row. Both fold offline in
   `build_pages.py`, so the page ships aggregates - accumulation points, a class x month
   grid, and gap rows that already carry their weight and their two seen-flags. That, plus
-  both tree views reading one shared `#treeData` block, is why `index.html` is ~990 KB
-  rather than the ~1.5 MB §8 predicted.
+  both tree views reading one shared `#treeData` block, is why `index.html` was ~990 KB at
+  1,405 observations rather than the ~1.5 MB §8 predicted. It grows with the records: ~1.4 MB
+  at 3,284 observations (2026-12-10).
 - `python3 scripts/build_pages.py --gap-top 30` prints the ranked gap list and writes
   nothing. Use it to re-check the ranking after any change to §6 or §7.
-- Every network script takes `--check`: one tiny request that prints the response shape.
+- `fetch_observations.py`, `fetch_gap_pool.py` and `fetch_county.py` take `--check`
+  (`fetch_taxonomy.py` does not): one tiny request that prints the response shape.
   Use it before committing to a full pull.
 
 ## 6. Interest scoring - one formula, three ranks
@@ -366,8 +386,9 @@ Verified on the built page: **48 ids, no duplicates**; `screenshot.py --tabs` re
 marks and zero console errors across all seven views.
 
 The 20 shared CSS custom properties had identical values in both templates and merged cleanly.
-Final size is **~990 KB**, not the ~1.5 MB estimated here, because step 5 composes the payload
-rather than dumping the source JSONs (§5) and the tree is inlined once.
+Size at assembly was **~990 KB** (~1.4 MB by 2026-12-10, as the records grew), not the
+~1.5 MB estimated here, because step 5 composes the payload rather than dumping the source
+JSONs (§5) and the tree is inlined once.
 
 ## 9. Design conventions
 
@@ -377,9 +398,9 @@ rather than dumping the source JSONs (§5) and the tree is inlined once.
   placeholder. Keep that fallback; do not claim the pages are fully offline without it.
 - **No web storage means the dark mode toggle cannot persist** across loads. That is a
   deliberate trade, not an oversight. Roy will re-toggle each visit.
-- **One exception to "no web storage" is PROPOSED and PENDING Graham's OK:** the Blacklight
+- **One exception to "no web storage", approved by Graham 2026-12-11:** the Blacklight
   Night page keeps the visitor's notebook in `localStorage`. It applies to
-  `blacklight/index.html` only and is not settled until Graham says so - §17.2. "No CDN"
+  `blacklight/index.html` only - §17.2. "No CDN"
   has no exception: that page's fonts are vendored and inlined - §17.3.
 - **Validated palette**, class -> colour fixed. Reference `--c-<Class>` custom properties,
   never raw hex.
@@ -474,11 +495,12 @@ Ranks present: `root, class, order, family, genus, species`, plus `stub` and `un
 - The farm boundary is a lat/lng radius, not an official iNat place, so a few edge records
   are approximate.
 - "Species" as distinct `scientific_name` runs slightly higher than iNat's leaf species count.
-  The reconciled figure is whatever `tree_data.json` reports as leaves (955 at this refresh).
+  The reconciled figure is whatever `tree_data.json` reports as leaves (955 at 2026-07-31,
+  1,551 at 2026-12-10).
 - `life_taxa` is the authoritative life list count and `meta.life_list_species` is now derived
   from it. An older snapshot had 4,754 ids against a hand set 4,739 - fixed by construction,
-  not by editing a number. It currently reads **4,381**: 4,276 species from `species_counts`
-  plus his farm records folded in. **4,276 and 4,381 are both correct and mean different
+  not by editing a number. At 2026-07-31 it read **4,381**: 4,276 species from `species_counts`
+  plus his farm records folded in (4,872 at 2026-12-10). **4,276 and 4,381 are both correct and mean different
   things** - the first is what the endpoint returns, the second is what the gap subtraction
   must use, and §7 explains why the union is required. If a doc or a stat tile quotes one
   where the other belongs, that is the bug.
@@ -509,7 +531,7 @@ Since verified, same day:
 - **The offline photo fallback works.** With every HTTP request blocked, the tree renders and
   12 taxon photos fall back to the "photo offline" placeholder with zero JS errors.
 
-**Deploy-time findings, 2026-07-31.** All three §13 settings were checked rather than assumed,
+**Deploy-time findings, 2026-07-31.** The three §13 settings of the time were checked rather than assumed,
 and one of them was wrong out of the box:
 
 - **Actions workflow permissions defaulted to `read`.** This is the failure §13 calls the
@@ -551,9 +573,11 @@ Still unverified:
   have never been triggered, only read. The obvious test - pointing the fetcher at a bogus
   user - would also mean deliberately writing a broken `farm_data.json`, so it has been left
   alone rather than faked.
-- Whether the **scheduled** trigger fires as expected. Only `workflow_dispatch` has been
-  exercised. The first Sunday run is the proof, and GitHub deprioritises cron under load,
-  so expect it late rather than on the minute.
+
+Since verified: the **scheduled** trigger fires. 19 Sunday runs from 2026-08-02 to
+2026-12-06, 18 green. GitHub deprioritises cron under load, so runs start late, sometimes
+by hours (the 2026-12-06 run started at 15:37 UTC). The one failure, on 2026-12-06, was the
+push being rejected by the new `master` ruleset; §13 has the fix.
 
 ## 13. Prerequisites and verification
 
@@ -574,9 +598,10 @@ Still unverified:
   (A `.venv` is tidier if you prefer; it is a dev-only tool either way.)
 - **`gh` authenticated**, for creating the repo and configuring Pages. Run `gh auth status`
   first. Never handle tokens in this repo - the pipeline needs no credentials and none should
-  ever be added.
+  ever be added. The workflow holds exactly one secret, `REFRESH_DEPLOY_KEY`, and uses it only
+  to push (setting 4 below); it never reaches a script.
 
-**Three GitHub settings that fail silently if wrong:**
+**Four GitHub settings that fail if wrong** (the first three silently):
 
 1. **Repo must be public** or free Pages will not serve it. His *observations* are already
    public, but **his CSV export is not** - see the warning below before you push anything.
@@ -585,12 +610,25 @@ Still unverified:
 3. **Actions workflow permissions = read and write.** Some account defaults are read-only, and
    the weekly cron commits refreshed JSON back. Wrong here, the workflow runs green, commits
    nothing, and the site quietly stops updating. This is the nastiest of the three.
+4. **The refresh must be allowed to push past the `master` ruleset.** The
+   `agent-permissions-main` ruleset (added 2026-12-06) requires a pull request plus the
+   `checks` and `guard` status checks; admins bypass it only through a pull request. GitHub
+   refuses GitHub Actions itself as a ruleset bypass actor (HTTP 422, "must be part of the
+   ruleset source or owner organization"), so the refresh pushes with a write deploy key:
+   - a deploy key "Weekly refresh push" with write access on the repo;
+   - its private half as the Actions secret `REFRESH_DEPLOY_KEY`;
+   - `DeployKey` (bypass mode always) on the ruleset's bypass list;
+   - `actions/checkout` in `refresh.yml` given `ssh-key: ${{ secrets.REFRESH_DEPLOY_KEY }}`.
 
-**Tool permissions.** `.claude/settings.json` pre-approves the build loop - Python, the read
-tools, and the git commands up to `commit` - with `defaultMode: "acceptEdits"` so file edits
-do not prompt. `git push`, `gh repo create` and anything else that publishes is deliberately
-**not** on the allowlist, so those still ask. The build should run uninterrupted; making
-something public should not.
+   Set up and proven 2026-12-10: a manual run pushed "Weekly refresh 2026-12-10". This one
+   fails loudly - the run goes red at the commit step and the site stays on the last good
+   data. Anything holding that key can push to `master` without the checks; only workflows
+   in this repo can read the secret, and a workflow change needs an admin merge, because
+   `guard` fails every pull request that touches `.github/`.
+
+**Tool permissions.** The repo carries no `.claude/settings.json`; it was removed on
+2026-10-24 (`d9f086e`). Agent rules live in `AGENTS.md`, which `CLAUDE.md` imports. Changes
+to `master` go through a pull request (setting 4 below).
 
 **No MCP connector is required.** The iNat API is public read over plain HTTP with no auth.
 If something proposes adding a connector or an API key for iNaturalist, it has not read §5.
@@ -803,8 +841,9 @@ sheet fills with the insects and arachnids Roy logged on the farm within 7 days 
 date in any year, and tapping one logs it in a notebook and shows a specimen label with a
 link to his iNaturalist observation.
 
-**Status: built and verified on a branch, not deployed.** A push to `master` is the deploy
-and Graham has not approved one. §17.2 must be answered first.
+**Status: deployed.** It reached `master` on 2026-11-16 with the merge that added step 6,
+and the atlas header has linked to it since. §17.2 and §17.3 still have no recorded
+decision from Graham; the page ships with both as built.
 
 **Its audience is any visitor, which §2 does not say.** §2 locks the atlas as a tool for
 Roy. This page is the first thing on the site made for someone else, at Graham's request.
@@ -881,13 +920,13 @@ Links between the two pages are relative and name the file (`blacklight/index.ht
 `../index.html`), so they work from a double click, on GitHub Pages under its repo path
 and at a domain root alike.
 
-### 17.2 Web storage - PROPOSED EXCEPTION, PENDING GRAHAM'S OK
+### 17.2 Web storage - EXCEPTION APPROVED 2026-12-11
 
-**This is not a decision yet.** §9 says "no web storage" and `build_pages.py` asserts it.
-Only Graham can change that rule, and he has not answered. Until he does, treat this
-section as a proposal that happens to be the current build.
+**Graham approved this exception on 2026-12-11.** §9 says "no web storage" and `build_pages.py`
+asserts it for the atlas pages; only Graham can change that rule, and this is the one place
+he has.
 
-The proposal: `blacklight/index.html`, and only that page, may use `localStorage` under the
+The exception: `blacklight/index.html`, and only that page, may use `localStorage` under the
 single key `blacklight.book` to keep the visitor's notebook across visits.
 
 - **Why it is worth an exception here and was not for dark mode.** Losing a theme toggle
@@ -919,11 +958,10 @@ single key `blacklight.book` to keep the visitor's notebook across visits.
   `document.cookie`, or uses `localStorage` anywhere except to get and set that one key. `build_pages.py` is
   untouched, so the atlas and both `explore/` pages still ship with none.
 
-**If the answer is no:** set `PERSIST_NOTEBOOK = False` at the top of
+**To withdraw it:** set `PERSIST_NOTEBOOK = False` at the top of
 `scripts/build_blacklight.py` and rebuild. That swaps in the in-memory notebook, and the
 same assertion then requires the page to contain no web storage at all, like the atlas.
-Nothing else changes; then delete this section's proposal and the pending line in §9.
-**If the answer is yes:** replace the two "pending" notes (here and §9) with the date.
+Nothing else changes; then update this section and the exception line in §9.
 
 ### 17.3 Fonts - vendored and inlined, no CDN
 
@@ -946,8 +984,8 @@ writes a comment into it naming the three copyright holders, the licence and whe
 text is. A character outside the latin subset falls back to the system stack the
 CSS already names.
 
-**Graham has not confirmed this choice either.** It was the default asked for. The
-alternative is to delete `scripts/vendor/fonts/`, empty `FACES` in `build_blacklight.py`
+**Graham approved this choice on 2026-12-11.** It was the default asked for. The
+alternative, if it is ever revisited, is to delete `scripts/vendor/fonts/`, empty `FACES` in `build_blacklight.py`
 and let the CSS fall back to Georgia, the system sans and the system monospace: 144 KB
 lighter, no licence files, and a plainer page.
 
@@ -981,7 +1019,8 @@ lighter, no licence files, and a plainer page.
 **Not verified:** sound (the toggle runs without error, but a headless browser has no
 audio device, so nobody has heard it from this build), a real phone as opposed to a
 phone-sized viewport - including the safe-area padding, which only a notched phone shows -
-Safari and Firefox, a screen reader, and step 6 on a GitHub runner.
+Safari and Firefox, and a screen reader. (Step 6 on a GitHub runner is now proven: it has
+passed in every weekly refresh since 2026-11-22.)
 
 **What the label shows, and where.** Every label has the name, the scientific name or
 rank, order and family, the printed specimen label, the months seen, the record count and
